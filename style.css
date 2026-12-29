@@ -928,3 +928,13 @@ h2 {
   border-color: #b88212;
   color: #5c3d04;
 }
+
+.icon-lumber {
+  background: linear-gradient(180deg, #6c4829 0 45%, #a8703b 45% 100%);
+  border: 1px solid #4a2e16;
+}
+
+.icon-mine {
+  background: linear-gradient(180deg, #5b636b 0 50%, #8c959c 50% 100%);
+  border: 1px solid #3c434a;
+}

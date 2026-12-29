@@ -84,6 +84,24 @@
       gatherBonus: 2,
       buildRadius: 34,
     },
+    lumber: {
+      name: "Lumber Mill",
+      cost: { wood: 25, food: 0, stone: 10, gold: 0 },
+      w: 56,
+      h: 44,
+      hp: 90,
+      popBonus: 0,
+      buildRadius: 34,
+    },
+    mine: {
+      name: "Mine",
+      cost: { wood: 30, food: 0, stone: 15, gold: 0 },
+      w: 56,
+      h: 44,
+      hp: 110,
+      popBonus: 0,
+      buildRadius: 34,
+    },
     tower: {
       name: "Watchtower",
       cost: { wood: 30, food: 0, stone: 25, gold: 10 },
@@ -1006,7 +1024,7 @@
       this.totalCollisions = 0;
       this.activeCollisions = 0;
       this.collisionContacts = [];
-      this.stats = { gathered: 0, built: 0, defeated: 0 };
+      this.stats = { gathered: 0, consumed: 0, built: 0, defeated: 0 };
 
       // Town Hall at center
       this.townHall = {
@@ -1177,6 +1195,10 @@
       this.showToast("Raider scout sighted on the shoreline!");
     }
 
+    getStorageCap() {
+      return 200 + this.buildings.filter((b) => b.type === "storage").length * 100;
+    }
+
     getAdvancedBuildingCount() {
       return this.buildings.filter((b) => b.type === "storage" || b.type === "tower").length;
     }
@@ -1199,15 +1221,20 @@
     }
 
     spend(cost) {
-      this.resources.wood = Math.max(0, this.resources.wood - (cost.wood || 0));
-      this.resources.food = Math.max(0, this.resources.food - (cost.food || 0));
-      this.resources.stone = Math.max(0, this.resources.stone - (cost.stone || 0));
-      this.resources.gold = Math.max(0, this.resources.gold - (cost.gold || 0));
+      const w = Math.min(this.resources.wood, cost.wood || 0);
+      const f = Math.min(this.resources.food, cost.food || 0);
+      const s = Math.min(this.resources.stone, cost.stone || 0);
+      const g = Math.min(this.resources.gold, cost.gold || 0);
+      this.resources.wood = Math.max(0, this.resources.wood - w);
+      this.resources.food = Math.max(0, this.resources.food - f);
+      this.resources.stone = Math.max(0, this.resources.stone - s);
+      this.resources.gold = Math.max(0, this.resources.gold - g);
+      this.stats.consumed += w + f + s + g;
       const parts = [];
-      if (cost.wood) parts.push(`-${cost.wood}W`);
-      if (cost.food) parts.push(`-${cost.food}F`);
-      if (cost.stone) parts.push(`-${cost.stone}S`);
-      if (cost.gold) parts.push(`-${cost.gold}G`);
+      if (w) parts.push(`-${w}W`);
+      if (f) parts.push(`-${f}F`);
+      if (s) parts.push(`-${s}S`);
+      if (g) parts.push(`-${g}G`);
       if (parts.length > 0) {
         this.showToast(`Spent ${parts.join(" ")}`);
       }
@@ -1216,8 +1243,11 @@
     addResource(kind, amount, fx, fy) {
       const map = { tree: "wood", berry: "food", stone: "stone", gold: "gold" };
       const resKey = map[kind] || kind;
-      this.resources[resKey] += amount;
-      this.stats.gathered += amount;
+      const cap = this.getStorageCap();
+      const prev = this.resources[resKey];
+      this.resources[resKey] = Math.min(cap, prev + amount);
+      const gained = this.resources[resKey] - prev;
+      this.stats.gathered += gained;
 
       const colors = { wood: "#8c5627", food: "#e04a4a", stone: "#667482", gold: "#d49c16" };
       if (fx != null && fy != null) {
@@ -1824,15 +1854,20 @@
         this.addFloatingText(`Day ${this.day}`, this.townHall.x, this.townHall.y - 54, "#fff2a6");
       }
 
-      // Passive Farm food generation
+      // Passive Farm, Lumber Mill & Mine production
       const farms = this.buildings.filter((b) => b.type === "farm");
-      if (farms.length > 0) {
+      const lumbers = this.buildings.filter((b) => b.type === "lumber");
+      const mines = this.buildings.filter((b) => b.type === "mine");
+      if (farms.length > 0 || lumbers.length > 0 || mines.length > 0) {
         this.farmTimer += dt;
         if (this.farmTimer >= 4.0) {
           this.farmTimer -= 4.0;
           const granaryBonus = (this.techs.granary ? 4 : 0) + (this.stage2Unlocked ? 6 : 0);
-          for (const f of farms) {
-            this.addResource("food", 5 + granaryBonus, f.x, f.y - 18);
+          for (const f of farms) this.addResource("food", 5 + granaryBonus, f.x, f.y - 18);
+          for (const l of lumbers) this.addResource("wood", 5, l.x, l.y - 18);
+          for (const m of mines) {
+            this.addResource("stone", 4, m.x, m.y - 18);
+            this.addResource("gold", 2, m.x, m.y - 32);
           }
         }
       }
@@ -2572,7 +2607,7 @@
             if (b.type === "house") {
               this.drawShadow(ctx, b.x, b.y + 19, 34, 12);
               ctx.drawImage(this.sprites.house, b.x - 36, b.y - 40);
-            } else if (b.type === "storage") {
+            } else if (b.type === "storage" || b.type === "lumber" || b.type === "mine") {
               this.drawShadow(ctx, b.x, b.y + 19, 32, 11);
               ctx.drawImage(this.sprites.storage, b.x - 34, b.y - 34);
             } else if (b.type === "tower") {
