@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mini Civilisation — Phase 1</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Mini Civilisation game canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden" aria-label="Settlement resources and status">
+      <div class="hud-group resources" role="status">
+        <div class="pill res-wood" title="Wood">
+          <span class="dot"></span>
+          <span class="label">Wood</span>
+          <strong id="res-wood">40</strong>
+        </div>
+        <div class="pill res-food" title="Food">
+          <span class="dot"></span>
+          <span class="label">Food</span>
+          <strong id="res-food">40</strong>
+        </div>
+        <div class="pill res-stone" title="Stone">
+          <span class="dot"></span>
+          <span class="label">Stone</span>
+          <strong id="res-stone">20</strong>
+        </div>
+        <div class="pill res-gold" title="Gold">
+          <span class="dot"></span>
+          <span class="label">Gold</span>
+          <strong id="res-gold">15</strong>
+        </div>
+        <div class="pill res-pop" title="Population / Capacity">
+          <span class="dot"></span>
+          <span class="label">Pop</span>
+          <strong id="res-pop">3/5</strong>
+        </div>
+      </div>
+
+      <div class="hud-group status">
+        <div class="pill town-hp" title="Town Hall Integrity">
+          <span class="label">Hall</span>
+          <div class="hp-track">
+            <div id="hud-hp-bar" class="hp-fill"></div>
+          </div>
+          <strong id="hud-hp-text">100</strong>
+        </div>
+        <div class="pill day-pill" title="Settlement Age and Day">
+          <span id="hud-age">Age I</span>
+          <span class="sep">·</span>
+          <span id="hud-day">Day 1</span>
+        </div>
+        <div id="hud-state-badge" class="pill state-badge">PLAYING</div>
+      </div>
+    </header>
+
+    <!-- Compact Objective Tracker -->
+    <div id="objective-pill" class="objective-pill hidden" aria-live="polite">
+      <span class="obj-title">Phase 1 Goal · Age II</span>
+      <div id="objective-items" class="obj-items"></div>
+    </div>
+
+    <!-- Placement Hint Banner -->
+    <div id="build-banner" class="build-banner hidden" role="status">
+      <span id="build-banner-text">Click open grass to place structure</span>
+      <button id="btn-cancel-build" class="mini-btn" type="button">Cancel (Esc)</button>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <footer id="action-bar" class="action-bar hidden" aria-label="Settlement actions">
+      <div class="action-group build-group">
+        <button class="action-btn" type="button" data-build="house" title="Build House (+3 Pop Cap)">
+          <span class="btn-icon icon-house" aria-hidden="true"></span>
+          <span class="btn-meta">
+            <strong>House</strong>
+            <small>25W · 10S</small>
+          </span>
+        </button>
+        <button class="action-btn" type="button" data-build="farm" title="Build Farm (Generates Food)">
+          <span class="btn-icon icon-farm" aria-hidden="true"></span>
+          <span class="btn-meta">
+            <strong>Farm</strong>
+            <small>20W · 15F</small>
+          </span>
+        </button>
+        <button class="action-btn" type="button" data-build="tower" title="Build Watchtower (Defends against raiders)">
+          <span class="btn-icon icon-tower" aria-hidden="true"></span>
+          <span class="btn-meta">
+            <strong>Tower</strong>
+            <small>30W · 25S · 10G</small>
+          </span>
+        </button>
+        <button id="btn-recruit" class="action-btn recruit-btn" type="button" title="Recruit Villager">
+          <span class="btn-icon icon-villager" aria-hidden="true"></span>
+          <span class="btn-meta">
+            <strong>Villager</strong>
+            <small>25F</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="action-divider" aria-hidden="true"></div>
+
+      <div class="action-group util-group">
+        <button id="btn-hitbox" class="util-btn" type="button" title="Toggle Collision Hitboxes &amp; Telemetry (H)">
+          <span>Hitboxes</span>
+          <kbd>H</kbd>
+        </button>
+        <button id="btn-audio" class="util-btn" type="button" title="Toggle Sound (M)">
+          <span id="audio-label">Sound On</span>
+          <kbd>M</kbd>
+        </button>
+        <button id="btn-pause" class="util-btn" type="button" title="Pause Game (P / Esc)">
+          <span>Pause</span>
+          <kbd>P</kbd>
+        </button>
+        <button id="btn-restart" class="util-btn" type="button" title="Restart Settlement (R)">
+          <span>Reset</span>
+          <kbd>R</kbd>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- MENU Overlay -->
+    <section id="overlay-menu" class="overlay" aria-label="Main Menu">
+      <div class="card menu-card">
+        <div class="badge">Phase 1 · Project Initialization</div>
+        <h1>Mini Civilisation</h1>
+        <p class="subtitle">
+          Gather resources, build your island hamlet, collide with the living world, and guide your settlers into the Bronze Age.
+        </p>
+
+        <div class="menu-actions">
+          <button id="btn-start" class="primary-btn" type="button">Start Settlement</button>
+          <button id="btn-controls-toggle" class="secondary-btn" type="button">Controls &amp; Info</button>
+        </div>
+
+        <div id="controls-panel" class="controls-panel hidden">
+          <div class="ctrl-row"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Move the Chief &amp; gather on collision</span></div>
+          <div class="ctrl-row"><kbd>Click</kbd><span>Command Chief to move, gather, or build</span></div>
+          <div class="ctrl-row"><kbd>H</kbd><span>Toggle hitbox &amp; collision debug view</span></div>
+          <div class="ctrl-row"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause or cancel building placement</span></div>
+          <div class="ctrl-row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>House · Farm · Tower · Recruit</span></div>
+          <div class="ctrl-row"><kbd>M</kbd> / <kbd>R</kbd><span>Mute audio · Quick restart</span></div>
+        </div>
+
+        <div class="tech-tags">
+          <span>HTML5 Canvas</span>
+          <span>Delta-Time Loop</span>
+          <span>State Machine</span>
+          <span>AABB &amp; Circle Collisions</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSED Overlay -->
+    <section id="overlay-pause" class="overlay hidden" aria-label="Game Paused">
+      <div class="card modal-card">
+        <div class="badge">Simulation Frozen</div>
+        <h2>Paused</h2>
+        <p class="subtitle">Take a breather while your island waits.</p>
+        <div class="modal-stats" id="pause-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+          <button id="btn-pause-restart" class="secondary-btn" type="button">Restart</button>
+          <button id="btn-pause-menu" class="ghost-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VICTORY Overlay -->
+    <section id="overlay-victory" class="overlay hidden" aria-label="Age II Reached">
+      <div class="card modal-card victory-card">
+        <div class="badge gold-badge">Phase 1 Complete</div>
+        <h2>Bronze Age Reached!</h2>
+        <p class="subtitle">Your hamlet flourished into a bustling coastal civilisation.</p>
+        <div class="modal-stats" id="victory-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-continue" class="primary-btn" type="button">Keep Playing</button>
+          <button id="btn-victory-restart" class="secondary-btn" type="button">Play Again</button>
+          <button id="btn-victory-menu" class="ghost-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- GAME OVER Overlay -->
+    <section id="overlay-gameover" class="overlay hidden" aria-label="Town Hall Fallen">
+      <div class="card modal-card danger-card">
+        <div class="badge danger-badge">Settlement Lost</div>
+        <h2>Town Hall Fallen</h2>
+        <p class="subtitle">Raiders overwhelmed your defenses. Rebuild stronger next time.</p>
+        <div class="modal-stats" id="gameover-stats"></div>
+        <div class="modal-actions">
+          <button id="btn-retry" class="primary-btn" type="button">Try Again</button>
+          <button id="btn-gameover-menu" class="ghost-btn" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
