@@ -128,19 +128,19 @@
       name: "Sunlit Hamlet",
       raiderDelay: 28,
       startRes: { wood: 40, food: 40, stone: 20, gold: 15 },
-      goal: { structures: 3, population: 6, wood: 100 },
+      goal: { population: 6, advancedBuildings: 2 },
     },
     {
       name: "Timberholm",
       raiderDelay: 21,
       startRes: { wood: 35, food: 35, stone: 15, gold: 10 },
-      goal: { structures: 4, population: 8, wood: 150 },
+      goal: { population: 8, advancedBuildings: 3 },
     },
     {
       name: "Ironcrest",
       raiderDelay: 15,
       startRes: { wood: 30, food: 30, stone: 15, gold: 10 },
-      goal: { structures: 5, population: 10, wood: 200 },
+      goal: { population: 10, advancedBuildings: 4 },
     },
   ]);
 
@@ -1171,6 +1171,10 @@
       this.showToast("Raider scout sighted on the shoreline!");
     }
 
+    getAdvancedBuildingCount() {
+      return this.buildings.filter((b) => b.type === "storage" || b.type === "tower").length;
+    }
+
     getPopCap() {
       let cap = 5;
       for (const b of this.buildings) {
@@ -1900,9 +1904,8 @@
       } else if (
         !this.endlessMode &&
         this.age === 1 &&
-        this.buildings.length >= this.getGoal().structures &&
         this.units.length >= this.getGoal().population &&
-        this.resources.wood >= this.getGoal().wood
+        this.getAdvancedBuildingCount() >= this.getGoal().advancedBuildings
       ) {
         this.age = 2;
         this.setState(GameState.VICTORY);
@@ -2274,27 +2277,25 @@
       else if (this.state === GameState.VICTORY) badge.classList.add("is-victory");
       else if (this.state === GameState.GAME_OVER) badge.classList.add("is-gameover");
 
-      // Objectives + milestone notifications
+      // Dual Development Targets + milestone notifications
       const goal = this.getGoal();
-      const bDone = this.buildings.length >= goal.structures;
+      const advCount = this.getAdvancedBuildingCount();
       const pDone = this.units.length >= goal.population;
-      const wDone = this.resources.wood >= goal.wood;
+      const aDone = advCount >= goal.advancedBuildings;
       if (this.state === GameState.PLAYING) {
-        if (bDone && !this.objNotified.buildings) {
-          this.objNotified.buildings = true;
-          this.showToast(`Objective Complete: Buildings ${goal.structures}/${goal.structures}!`);
-        } else if (pDone && !this.objNotified.pop) {
+        if (pDone && !this.objNotified.pop) {
           this.objNotified.pop = true;
-          this.showToast(`Objective Complete: Population ${goal.population}/${goal.population}!`);
-        } else if (wDone && !this.objNotified.wood) {
-          this.objNotified.wood = true;
-          this.showToast(`Objective Complete: Wood ${goal.wood}/${goal.wood}!`);
+          this.showToast(`Target 1 Complete: Population ${goal.population}/${goal.population}!`);
+        } else if (aDone && !this.objNotified.buildings) {
+          this.objNotified.buildings = true;
+          this.showToast(`Target 2 Complete: Adv. Buildings ${goal.advancedBuildings}/${goal.advancedBuildings}!`);
         }
       }
+      const pPct = Math.min(100, Math.round((this.units.length / goal.population) * 100));
+      const aPct = Math.min(100, Math.round((advCount / goal.advancedBuildings) * 100));
       this.ui.objectiveItems.innerHTML = `
-        <span class="${bDone ? "done" : ""}">Buildings ${Math.min(this.buildings.length, goal.structures)}/${goal.structures}</span>
-        <span class="${pDone ? "done" : ""}">Pop ${Math.min(this.units.length, goal.population)}/${goal.population}</span>
-        <span class="${wDone ? "done" : ""}">Wood ${Math.min(this.resources.wood, goal.wood)}/${goal.wood}</span>
+        <span class="${pDone ? "done" : ""}">Pop ${Math.min(this.units.length, goal.population)}/${goal.population} (${pPct}%)</span>
+        <span class="${aDone ? "done" : ""}">Adv. Buildings ${Math.min(advCount, goal.advancedBuildings)}/${goal.advancedBuildings} (${aPct}%)</span>
       `;
 
       // Affordability states
