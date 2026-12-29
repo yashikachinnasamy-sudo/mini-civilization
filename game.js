@@ -891,6 +891,7 @@
         btnPause: $("btn-pause"),
         btnRestart: $("btn-restart"),
         btnRecruit: $("btn-recruit"),
+        btnFortify: $("btn-fortify"),
         btnCancelBuild: $("btn-cancel-build"),
         buildButtons: Array.from(document.querySelectorAll("[data-build]")),
         techBar: $("tech-bar"),
@@ -995,6 +996,7 @@
       this.upkeepTimer = 0;
       this.countdownTimer = 180; // 3:00 countdown timer
       this.hazardTimer = 16;
+      this.fortifyTimer = 0;
       this.hazardWarnings = [];
       this.fires = [];
       this.tempBlockages = [];
@@ -1280,6 +1282,45 @@
       }
     }
 
+    activateFortify() {
+      if (this.state !== GameState.PLAYING) return false;
+      const cost = { wood: 15, food: 0, stone: 10, gold: 0 };
+      if (!this.canAfford(cost)) {
+        this.showToast("Need 15W · 10S to Fortify!");
+        return false;
+      }
+      this.spend(cost);
+      this.fortifyTimer = 12.0;
+      this.sound.build();
+      this.spawnBurst(this.townHall.x, this.townHall.y, "#60a5fa", 14);
+      this.addFloatingText("Settlement Fortified! (-60% Dmg)", this.townHall.x, this.townHall.y - 56, "#2d75b8");
+      this.syncHUD();
+      return true;
+    }
+
+    repairStructure(b) {
+      if (b.hp >= b.maxHp) return false;
+      const cost = { wood: 5, food: 0, stone: 5, gold: 0 };
+      if (!this.canAfford(cost)) {
+        this.showToast("Need 5W · 5S to repair!");
+        return false;
+      }
+      this.spend(cost);
+      b.hp = Math.min(b.maxHp, b.hp + 25);
+      this.sound.build();
+      this.spawnBurst(b.x, b.y - 10, "#4ec473", 10);
+      this.addFloatingText("+25 HP (Repaired)", b.x, b.y - 32, "#2c7a4b");
+      this.syncHUD();
+      return true;
+    }
+
+    getDamageMultiplier(x, y) {
+      let mult = this.fortifyTimer > 0 ? 0.4 : 1.0;
+      const nearTower = this.buildings.some((b) => b.type === "tower" && dist(x, y, b.x, b.y) <= 130);
+      if (nearTower) mult *= 0.5;
+      return mult;
+    }
+
     recruitVillager() {
       if (this.state !== GameState.PLAYING) return;
       this.sound.unlock();
@@ -1560,6 +1601,15 @@
           return;
         }
 
+        // Check if clicking a damaged Town Hall or Building to repair (5W + 5S -> +25 HP)
+        const repairTarget = [this.townHall, ...this.buildings].find(
+          (b) => b.hp < b.maxHp && pt.x >= b.x - b.hw - 8 && pt.x <= b.x + b.hw + 8 && pt.y >= b.y - b.hh - 20 && pt.y <= b.y + b.hh + 8
+        );
+        if (repairTarget) {
+          this.repairStructure(repairTarget);
+          return;
+        }
+
         // Check if clicking a resource node (trees -> wood, rocks -> stone, berries -> food)
         const clickedNode = this.nodes.find(
           (n) => pt.x >= n.x - n.hw - 12 && pt.x <= n.x + n.hw + 12 && pt.y >= n.y - n.hh - 28 && pt.y <= n.y + n.hh + 12
@@ -1634,6 +1684,7 @@
       this.ui.btnPause.addEventListener("click", () => this.togglePause());
       this.ui.btnRestart.addEventListener("click", () => this.startNewGame());
       this.ui.btnRecruit.addEventListener("click", () => this.recruitVillager());
+      if (this.ui.btnFortify) this.ui.btnFortify.addEventListener("click", () => this.activateFortify());
       this.ui.btnCancelBuild.addEventListener("click", () => this.setBuildMode(null));
       this.ui.buildButtons.forEach((btn) => {
         btn.addEventListener("click", () => this.setBuildMode(btn.dataset.build));
@@ -1824,6 +1875,7 @@
       }
 
       // Dynamic Environmental Hazards (with 2.5s visual warning)
+      if (this.fortifyTimer > 0) this.fortifyTimer = Math.max(0, this.fortifyTimer - dt);
       this.hazardTimer -= dt;
       if (this.hazardTimer <= 0) {
         this.hazardTimer = Math.max(12, 20 - this.day * 1.2);
@@ -1960,7 +2012,8 @@
           this.sound.hit();
           for (const b of this.buildings) {
             if (dist(w.x, w.y, b.x, b.y) < 55) {
-              b.hp = Math.max(10, b.hp - 8);
+              const dmg = Math.max(1, Math.round(8 * this.getDamageMultiplier(b.x, b.y)));
+              b.hp = Math.max(10, b.hp - dmg);
               b.hitFlash = 1;
             }
           }
@@ -1998,7 +2051,8 @@
           f.dmgTimer -= 1.0;
           for (const b of this.buildings) {
             if (dist(f.x, f.y, b.x, b.y) < 46) {
-              b.hp = Math.max(10, b.hp - 2);
+              const dmg = Math.max(1, Math.round(2 * this.getDamageMultiplier(b.x, b.y)));
+              b.hp = Math.max(10, b.hp - dmg);
               b.hitFlash = 0.5;
             }
           }
@@ -2533,6 +2587,9 @@
                 ctx.stroke();
                 ctx.restore();
               }
+            }
+            if (b.hp < b.maxHp) {
+              this.drawHpBar(ctx, b.x, b.y - b.hh - 18, 44, b.hp / b.maxHp);
             }
           },
         });
