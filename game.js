@@ -94,6 +94,24 @@
 
   const VILLAGER_COST = { wood: 0, food: 25, stone: 0, gold: 0 };
 
+  const TECH_STAGE_1 = Object.freeze({
+    tools: {
+      name: "Woodcraft Tools",
+      cost: { wood: 35, food: 0, stone: 15, gold: 0 },
+      minPop: 4,
+    },
+    masonry: {
+      name: "Stone Masonry",
+      cost: { wood: 30, food: 0, stone: 25, gold: 0 },
+      minPop: 5,
+    },
+    granary: {
+      name: "Granary Silos",
+      cost: { wood: 40, food: 30, stone: 0, gold: 0 },
+      minPop: 6,
+    },
+  });
+
   const LEVELS = Object.freeze([
     {
       name: "Sunlit Hamlet",
@@ -861,6 +879,9 @@
         btnRecruit: $("btn-recruit"),
         btnCancelBuild: $("btn-cancel-build"),
         buildButtons: Array.from(document.querySelectorAll("[data-build]")),
+        techBar: $("tech-bar"),
+        techProgress: $("tech-progress"),
+        techButtons: Array.from(document.querySelectorAll("[data-tech]")),
         overlayMenu: $("overlay-menu"),
         overlayPause: $("overlay-pause"),
         overlayVictory: $("overlay-victory"),
@@ -913,6 +934,7 @@
       this.raiderTimer = lvl.raiderDelay;
       this.farmTimer = 0;
       this.popGrowthTimer = 0;
+      this.techs = { tools: false, masonry: false, granary: false };
       this.totalCollisions = 0;
       this.activeCollisions = 0;
       this.collisionContacts = [];
@@ -1138,6 +1160,7 @@
       this.ui.hud.classList.toggle("hidden", !inHud);
       this.ui.objectivePill.classList.toggle("hidden", s !== GameState.PLAYING || this.endlessMode);
       this.ui.actionBar.classList.toggle("hidden", s !== GameState.PLAYING);
+      if (this.ui.techBar) this.ui.techBar.classList.toggle("hidden", s !== GameState.PLAYING);
       this.ui.buildBanner.classList.toggle("hidden", !(s === GameState.PLAYING && this.buildMode));
     }
 
@@ -1212,6 +1235,35 @@
       return true;
     }
 
+    unlockTech(techId) {
+      if (this.state !== GameState.PLAYING) return false;
+      const spec = TECH_STAGE_1[techId];
+      if (!spec || this.techs[techId]) return false;
+      if (this.units.length < spec.minPop) {
+        this.showToast(`Need ${spec.minPop} Population for ${spec.name}.`);
+        return false;
+      }
+      if (!this.canAfford(spec.cost)) {
+        this.showToast(`Insufficient resources for ${spec.name}.`);
+        return false;
+      }
+      this.spend(spec.cost);
+      this.techs[techId] = true;
+      this.sound.victory();
+      this.spawnBurst(this.townHall.x, this.townHall.y - 20, "#f4c430", 16);
+      this.addFloatingText(`${spec.name} Unlocked!`, this.townHall.x, this.townHall.y - 60, "#c9921d");
+
+      if (techId === "tools") {
+        this.chief.speed = Math.round(this.chief.speed * 1.15);
+        for (const u of this.units) u.speed = Math.round(u.speed * 1.15);
+      } else if (techId === "masonry") {
+        this.townHall.maxHp += 50;
+        this.townHall.hp = Math.min(this.townHall.maxHp, this.townHall.hp + 50);
+      }
+      this.syncHUD();
+      return true;
+    }
+
     collectFromNode(node, collector) {
       if (!this.isNodeAvailable(node)) {
         if (collector && collector.kind === "chief") {
@@ -1220,7 +1272,8 @@
         return false;
       }
       const storageBonus = this.buildings.filter((b) => b.type === "storage").length * 2;
-      const take = Math.min(node.amount, node.yield + storageBonus + (collector && collector.kind === "chief" ? 2 : 0));
+      const techBonus = this.techs && this.techs.tools ? 2 : 0;
+      const take = Math.min(node.amount, node.yield + storageBonus + techBonus + (collector && collector.kind === "chief" ? 2 : 0));
       node.amount -= take;
       node.shake = 1;
       this.addResource(node.kind, take, node.x, node.y - 26);
@@ -1420,6 +1473,9 @@
       this.ui.buildButtons.forEach((btn) => {
         btn.addEventListener("click", () => this.setBuildMode(btn.dataset.build));
       });
+      this.ui.techButtons.forEach((btn) => {
+        btn.addEventListener("click", () => this.unlockTech(btn.dataset.tech));
+      });
     }
 
     toggleMenuPanel(panelKey, activeBtn) {
@@ -1545,16 +1601,18 @@
         this.farmTimer += dt;
         if (this.farmTimer >= 4.0) {
           this.farmTimer -= 4.0;
+          const granaryBonus = this.techs.granary ? 4 : 0;
           for (const f of farms) {
-            this.addResource("food", 5, f.x, f.y - 18);
+            this.addResource("food", 5 + granaryBonus, f.x, f.y - 18);
           }
         }
       }
 
       // Automatic Population Growth (requires housing availability & sufficient food)
+      const growthDuration = this.techs.granary ? 6.0 : 8.0;
       if (this.units.length < this.getPopCap() && this.resources.food >= 25) {
         this.popGrowthTimer += dt;
-        if (this.popGrowthTimer >= 8.0) {
+        if (this.popGrowthTimer >= growthDuration) {
           this.popGrowthTimer = 0;
           this.resources.food -= 15;
           this.spawnVillager(this.townHall.x + (Math.random() - 0.5) * 34, this.townHall.y + 44);
@@ -2027,6 +2085,21 @@
         btn.disabled = !this.canAfford(BUILDINGS[type].cost);
       });
       this.ui.btnRecruit.disabled = !this.canAfford(VILLAGER_COST) || this.units.length >= this.getPopCap();
+
+      // Tech Stage 1 progress & buttons
+      const researchedCount = Object.values(this.techs).filter(Boolean).length;
+      if (this.ui.techProgress) {
+        this.ui.techProgress.textContent = `${researchedCount}/3 Researched`;
+      }
+      this.ui.techButtons.forEach((btn) => {
+        const id = btn.dataset.tech;
+        const spec = TECH_STAGE_1[id];
+        const done = !!this.techs[id];
+        btn.classList.toggle("researched", done);
+        btn.disabled = done || this.units.length < spec.minPop || !this.canAfford(spec.cost);
+        const small = btn.querySelector("small");
+        if (small && done) small.textContent = "Researched";
+      });
     }
 
     // -----------------------------------------------------------------------
