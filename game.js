@@ -1158,6 +1158,39 @@
       };
     }
 
+    isNodeAvailable(node) {
+      if (!node || node.amount <= 0) return false;
+      if (!isInsideIsland(node.x, node.y, 16)) return false;
+      const nodeBox = getEntityAABB(node);
+      for (const r of RIVER_RECTS) {
+        if (Collision.checkAABB(nodeBox, r)) return false;
+      }
+      for (const o of this.obstacles) {
+        if (Collision.checkAABB(nodeBox, getEntityAABB(o))) return false;
+      }
+      for (const b of this.buildings) {
+        if (Collision.checkAABB(nodeBox, getEntityAABB(b))) return false;
+      }
+      return true;
+    }
+
+    collectFromNode(node, collector) {
+      if (!this.isNodeAvailable(node)) {
+        if (collector && collector.kind === "chief") {
+          this.showToast("Resource unavailable or blocked!");
+        }
+        return false;
+      }
+      const take = Math.min(node.amount, node.yield + (collector && collector.kind === "chief" ? 2 : 0));
+      node.amount -= take;
+      node.shake = 1;
+      this.addResource(node.kind, take, node.x, node.y - 26);
+      this.spawnBurst(node.x, node.y - 10, node.kind === "gold" ? "#ffe169" : "#d9f0a3", 6);
+      this.sound.gather(node.kind);
+      this.syncHUD();
+      return true;
+    }
+
     tryPlaceBuilding(wx, wy) {
       const snapped = this.snapToGrid(wx, wy);
       wx = snapped.x;
@@ -1279,13 +1312,23 @@
           return;
         }
 
-        // Check if clicking a resource node so Chief walks to gather it
+        // Check if clicking a resource node (trees -> wood, rocks -> stone, berries -> food)
         const clickedNode = this.nodes.find(
           (n) => pt.x >= n.x - n.hw - 12 && pt.x <= n.x + n.hw + 12 && pt.y >= n.y - n.hh - 28 && pt.y <= n.y + n.hh + 12
         );
         if (clickedNode) {
-          this.chief.gatherTargetId = clickedNode.id;
-          this.chief.target = { x: clickedNode.x, y: clickedNode.y };
+          if (!this.isNodeAvailable(clickedNode)) {
+            this.showToast("Cannot collect: resource is unavailable or blocked!");
+            this.clickMarker = { x: clickedNode.x, y: clickedNode.y, life: 0.45, color: "#e5483b" };
+            return;
+          }
+          if (dist(this.chief.x, this.chief.y, clickedNode.x, clickedNode.y) <= 85 && this.chief.gatherCooldown <= 0) {
+            this.collectFromNode(clickedNode, this.chief);
+            this.chief.gatherCooldown = 0.4;
+          } else {
+            this.chief.gatherTargetId = clickedNode.id;
+            this.chief.target = { x: clickedNode.x, y: clickedNode.y };
+          }
           this.clickMarker = { x: clickedNode.x, y: clickedNode.y, life: 0.45, color: "#f6d776" };
         } else {
           this.chief.gatherTargetId = null;
@@ -1742,14 +1785,11 @@
       // Chief or Villager colliding with a resource node -> Gather!
       if (kind === "node" && (mover.kind === "chief" || mover.kind === "villager")) {
         if (mover.kind === "chief" && mover.gatherCooldown <= 0) {
-          const take = Math.min(entity.amount, entity.yield + 2);
-          entity.amount -= take;
-          entity.shake = 1;
-          mover.gatherCooldown = 0.48;
-          this.addResource(entity.kind, take, entity.x, entity.y - 26);
-          this.spawnBurst(entity.x, entity.y - 10, entity.kind === "gold" ? "#ffe169" : "#d9f0a3", 6);
-          this.sound.gather(entity.kind);
+          if (this.collectFromNode(entity, mover)) {
+            mover.gatherCooldown = 0.48;
+          }
         } else if (mover.kind === "villager" && mover.task !== "returning" && mover.gatherCooldown <= 0) {
+          if (!this.isNodeAvailable(entity)) return;
           const take = Math.min(entity.amount, entity.yield);
           entity.amount -= take;
           entity.shake = 1;
