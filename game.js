@@ -941,6 +941,7 @@
       this.raiderTimer = lvl.raiderDelay;
       this.farmTimer = 0;
       this.popGrowthTimer = 0;
+      this.upkeepTimer = 0;
       this.techs = { tools: false, masonry: false, granary: false };
       this.stage2Unlocked = false;
       this.totalCollisions = 0;
@@ -1126,10 +1127,18 @@
     }
 
     spend(cost) {
-      this.resources.wood -= cost.wood || 0;
-      this.resources.food -= cost.food || 0;
-      this.resources.stone -= cost.stone || 0;
-      this.resources.gold -= cost.gold || 0;
+      this.resources.wood = Math.max(0, this.resources.wood - (cost.wood || 0));
+      this.resources.food = Math.max(0, this.resources.food - (cost.food || 0));
+      this.resources.stone = Math.max(0, this.resources.stone - (cost.stone || 0));
+      this.resources.gold = Math.max(0, this.resources.gold - (cost.gold || 0));
+      const parts = [];
+      if (cost.wood) parts.push(`-${cost.wood}W`);
+      if (cost.food) parts.push(`-${cost.food}F`);
+      if (cost.stone) parts.push(`-${cost.stone}S`);
+      if (cost.gold) parts.push(`-${cost.gold}G`);
+      if (parts.length > 0) {
+        this.showToast(`Spent ${parts.join(" ")}`);
+      }
     }
 
     addResource(kind, amount, fx, fy) {
@@ -1696,6 +1705,17 @@
         }
       } else {
         this.popGrowthTimer = 0;
+      }
+
+      // Population Food Upkeep (consumption)
+      this.upkeepTimer += dt;
+      if (this.upkeepTimer >= 12.0) {
+        this.upkeepTimer -= 12.0;
+        const upkeep = Math.min(this.resources.food, this.units.length);
+        if (upkeep > 0) {
+          this.resources.food = Math.max(0, this.resources.food - upkeep);
+          this.addFloatingText(`-${upkeep} Food (Upkeep)`, this.townHall.x, this.townHall.y - 52, "#b9382c");
+        }
       }
 
       // Periodic raider waves (gentle early game)
