@@ -880,7 +880,10 @@
         hudHpBar: $("hud-hp-bar"),
         hudHpText: $("hud-hp-text"),
         hudAge: $("hud-age"),
+        hudTechStage: $("hud-tech-stage"),
         hudDay: $("hud-day"),
+        hudScore: $("hud-score"),
+        hudTimer: $("hud-timer"),
         hudStateBadge: $("hud-state-badge"),
         audioLabel: $("audio-label"),
         btnHitbox: $("btn-hitbox"),
@@ -948,6 +951,8 @@
       this.farmTimer = 0;
       this.popGrowthTimer = 0;
       this.upkeepTimer = 0;
+      this.countdownTimer = 180; // 3:00 countdown timer
+      this.objNotified = { buildings: false, pop: false, wood: false };
       this.techs = { tools: false, masonry: false, granary: false };
       this.stage2Unlocked = false;
       this.totalCollisions = 0;
@@ -1679,6 +1684,16 @@
       this.collisionContacts = [];
       let frameCollisions = 0;
 
+      // Countdown timer (in non-endless mode)
+      if (!this.endlessMode && this.countdownTimer > 0) {
+        this.countdownTimer = Math.max(0, this.countdownTimer - dt);
+        if (this.countdownTimer === 0) {
+          this.showToast("Time expired before reaching Age II!");
+          this.setState(GameState.GAME_OVER);
+          return;
+        }
+      }
+
       // Day progression
       this.dayTimer += dt;
       if (this.dayTimer >= DAY_DURATION) {
@@ -2163,7 +2178,30 @@
       this.ui.hudHpText.textContent = this.townHall.hp;
 
       this.ui.hudAge.textContent = this.age === 1 ? "Age I" : "Age II";
+      if (this.ui.hudTechStage) {
+        this.ui.hudTechStage.textContent = this.stage2Unlocked ? "Stage 2" : "Stage 1";
+      }
       this.ui.hudDay.textContent = `Day ${this.day}`;
+
+      // Settlement Progress Score
+      if (this.ui.hudScore) {
+        const techCount = Object.values(this.techs).filter(Boolean).length + (this.stage2Unlocked ? 2 : 0);
+        const score =
+          this.stats.gathered +
+          this.stats.built * 50 +
+          this.units.length * 25 +
+          techCount * 75 +
+          this.stats.defeated * 40;
+        this.ui.hudScore.textContent = score;
+      }
+
+      // Countdown Timer (MM:SS)
+      if (this.ui.hudTimer) {
+        const secs = Math.ceil(this.countdownTimer);
+        const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+        const ss = String(secs % 60).padStart(2, "0");
+        this.ui.hudTimer.textContent = `${mm}:${ss}`;
+      }
 
       const badge = this.ui.hudStateBadge;
       badge.textContent = this.state;
@@ -2172,11 +2210,23 @@
       else if (this.state === GameState.VICTORY) badge.classList.add("is-victory");
       else if (this.state === GameState.GAME_OVER) badge.classList.add("is-gameover");
 
-      // Objectives
+      // Objectives + milestone notifications
       const goal = this.getGoal();
       const bDone = this.buildings.length >= goal.structures;
       const pDone = this.units.length >= goal.population;
       const wDone = this.resources.wood >= goal.wood;
+      if (this.state === GameState.PLAYING) {
+        if (bDone && !this.objNotified.buildings) {
+          this.objNotified.buildings = true;
+          this.showToast(`Objective Complete: Buildings ${goal.structures}/${goal.structures}!`);
+        } else if (pDone && !this.objNotified.pop) {
+          this.objNotified.pop = true;
+          this.showToast(`Objective Complete: Population ${goal.population}/${goal.population}!`);
+        } else if (wDone && !this.objNotified.wood) {
+          this.objNotified.wood = true;
+          this.showToast(`Objective Complete: Wood ${goal.wood}/${goal.wood}!`);
+        }
+      }
       this.ui.objectiveItems.innerHTML = `
         <span class="${bDone ? "done" : ""}">Buildings ${Math.min(this.buildings.length, goal.structures)}/${goal.structures}</span>
         <span class="${pDone ? "done" : ""}">Pop ${Math.min(this.units.length, goal.population)}/${goal.population}</span>
