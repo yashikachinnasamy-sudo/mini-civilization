@@ -381,6 +381,10 @@
       this.tone(540, 0.06, "sine", 0.025, 290);
     }
 
+    click() {
+      this.tone(420, 0.035, "sine", 0.025, 520);
+    }
+
     victory() {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.22, "triangle", 0.06), i * 110));
@@ -1793,10 +1797,18 @@
       if (this.ui.btnRotateBuild) this.ui.btnRotateBuild.addEventListener("click", () => this.rotateBuild());
       this.ui.btnCancelBuild.addEventListener("click", () => this.setBuildMode(null));
       this.ui.buildButtons.forEach((btn) => {
-        btn.addEventListener("click", () => this.setBuildMode(btn.dataset.build));
+        btn.addEventListener("click", () => {
+          this.sound.unlock();
+          this.sound.click();
+          this.setBuildMode(btn.dataset.build);
+        });
       });
       this.ui.techButtons.forEach((btn) => {
-        btn.addEventListener("click", () => this.unlockTech(btn.dataset.tech));
+        btn.addEventListener("click", () => {
+          this.sound.unlock();
+          this.sound.click();
+          this.unlockTech(btn.dataset.tech);
+        });
       });
       if (this.ui.btnTechStage2) {
         this.ui.btnTechStage2.addEventListener("click", () => this.unlockStage2());

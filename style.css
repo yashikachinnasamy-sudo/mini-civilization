@@ -938,3 +938,28 @@ h2 {
   background: linear-gradient(180deg, #5b636b 0 50%, #8c959c 50% 100%);
   border: 1px solid #3c434a;
 }
+
+/* ---------- Final UI Polish: Press Feedback, Focus & Mobile Tech Bar ---------- */
+.action-btn:active:not(:disabled),
+.tech-btn:active:not(:disabled),
+.util-btn:active,
+.primary-btn:active,
+.secondary-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .tech-bar {
+    bottom: 64px;
+    padding: 5px 8px;
+  }
+
+  .action-bar {
+    bottom: 6px;
+  }
+}
