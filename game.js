@@ -94,6 +94,11 @@
 
   const VILLAGER_COST = { wood: 0, food: 25, stone: 0, gold: 0 };
 
+  const TECH_STAGE_2 = Object.freeze({
+    name: "Advanced Civilization",
+    cost: { wood: 80, food: 60, stone: 50, gold: 30 },
+  });
+
   const TECH_STAGE_1 = Object.freeze({
     tools: {
       name: "Woodcraft Tools",
@@ -882,6 +887,8 @@
         techBar: $("tech-bar"),
         techProgress: $("tech-progress"),
         techButtons: Array.from(document.querySelectorAll("[data-tech]")),
+        btnTechStage2: $("btn-tech-stage2"),
+        stage2Req: $("stage2-req"),
         overlayMenu: $("overlay-menu"),
         overlayPause: $("overlay-pause"),
         overlayVictory: $("overlay-victory"),
@@ -935,6 +942,7 @@
       this.farmTimer = 0;
       this.popGrowthTimer = 0;
       this.techs = { tools: false, masonry: false, granary: false };
+      this.stage2Unlocked = false;
       this.totalCollisions = 0;
       this.activeCollisions = 0;
       this.collisionContacts = [];
@@ -1264,6 +1272,27 @@
       return true;
     }
 
+    unlockStage2() {
+      if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
+      const stage1Done = Object.values(this.techs).every(Boolean);
+      if (!stage1Done) {
+        this.showToast("Complete all Stage 1 technologies first!");
+        return false;
+      }
+      if (!this.canAfford(TECH_STAGE_2.cost)) {
+        this.showToast("Need 80W, 60F, 50S, 30G for Stage 2!");
+        return false;
+      }
+      this.spend(TECH_STAGE_2.cost);
+      this.stage2Unlocked = true;
+      this.age = 2;
+      this.sound.victory();
+      this.spawnConfetti(this.townHall.x, this.townHall.y - 30, 32);
+      this.addFloatingText("Stage 2: Advanced Civilization!", this.townHall.x, this.townHall.y - 70, "#c9921d");
+      this.syncHUD();
+      return true;
+    }
+
     collectFromNode(node, collector) {
       if (!this.isNodeAvailable(node)) {
         if (collector && collector.kind === "chief") {
@@ -1272,13 +1301,34 @@
         return false;
       }
       const storageBonus = this.buildings.filter((b) => b.type === "storage").length * 2;
-      const techBonus = this.techs && this.techs.tools ? 2 : 0;
+      const techBonus = (this.techs && this.techs.tools ? 2 : 0) + (this.stage2Unlocked ? 4 : 0);
       const take = Math.min(node.amount, node.yield + storageBonus + techBonus + (collector && collector.kind === "chief" ? 2 : 0));
       node.amount -= take;
       node.shake = 1;
       this.addResource(node.kind, take, node.x, node.y - 26);
       this.spawnBurst(node.x, node.y - 10, node.kind === "gold" ? "#ffe169" : "#d9f0a3", 6);
       this.sound.gather(node.kind);
+      this.syncHUD();
+      return true;
+    }
+
+    unlockStage2() {
+      if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
+      const stage1Done = Object.values(this.techs).every(Boolean);
+      if (!stage1Done) {
+        this.showToast("Complete all Stage 1 technologies first!");
+        return false;
+      }
+      if (!this.canAfford(TECH_STAGE_2.cost)) {
+        this.showToast("Need 80W, 60F, 50S, 30G for Stage 2!");
+        return false;
+      }
+      this.spend(TECH_STAGE_2.cost);
+      this.stage2Unlocked = true;
+      this.age = 2;
+      this.sound.victory();
+      this.spawnConfetti(this.townHall.x, this.townHall.y - 30, 32);
+      this.addFloatingText("Stage 2: Advanced Civilization!", this.townHall.x, this.townHall.y - 70, "#c9921d");
       this.syncHUD();
       return true;
     }
@@ -1317,6 +1367,27 @@
       this.spawnBurst(wx, wy, "#f6d776", 14);
       this.addFloatingText(`${spec.name} Built!`, wx, wy - 30, "#2c7a4b");
       this.setBuildMode(null);
+      this.syncHUD();
+      return true;
+    }
+
+    unlockStage2() {
+      if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
+      const stage1Done = Object.values(this.techs).every(Boolean);
+      if (!stage1Done) {
+        this.showToast("Complete all Stage 1 technologies first!");
+        return false;
+      }
+      if (!this.canAfford(TECH_STAGE_2.cost)) {
+        this.showToast("Need 80W, 60F, 50S, 30G for Stage 2!");
+        return false;
+      }
+      this.spend(TECH_STAGE_2.cost);
+      this.stage2Unlocked = true;
+      this.age = 2;
+      this.sound.victory();
+      this.spawnConfetti(this.townHall.x, this.townHall.y - 30, 32);
+      this.addFloatingText("Stage 2: Advanced Civilization!", this.townHall.x, this.townHall.y - 70, "#c9921d");
       this.syncHUD();
       return true;
     }
@@ -1476,6 +1547,9 @@
       this.ui.techButtons.forEach((btn) => {
         btn.addEventListener("click", () => this.unlockTech(btn.dataset.tech));
       });
+      if (this.ui.btnTechStage2) {
+        this.ui.btnTechStage2.addEventListener("click", () => this.unlockStage2());
+      }
     }
 
     toggleMenuPanel(panelKey, activeBtn) {
@@ -1601,7 +1675,7 @@
         this.farmTimer += dt;
         if (this.farmTimer >= 4.0) {
           this.farmTimer -= 4.0;
-          const granaryBonus = this.techs.granary ? 4 : 0;
+          const granaryBonus = (this.techs.granary ? 4 : 0) + (this.stage2Unlocked ? 6 : 0);
           for (const f of farms) {
             this.addResource("food", 5 + granaryBonus, f.x, f.y - 18);
           }
@@ -2086,10 +2160,13 @@
       });
       this.ui.btnRecruit.disabled = !this.canAfford(VILLAGER_COST) || this.units.length >= this.getPopCap();
 
-      // Tech Stage 1 progress & buttons
+      // Tech Stage 1 & Stage 2 progress
       const researchedCount = Object.values(this.techs).filter(Boolean).length;
+      const stage1Done = researchedCount === 3;
       if (this.ui.techProgress) {
-        this.ui.techProgress.textContent = `${researchedCount}/3 Researched`;
+        this.ui.techProgress.textContent = this.stage2Unlocked
+          ? "Stage 2 · Advanced Civ"
+          : `Stage 1: ${researchedCount}/3`;
       }
       this.ui.techButtons.forEach((btn) => {
         const id = btn.dataset.tech;
@@ -2100,6 +2177,15 @@
         const small = btn.querySelector("small");
         if (small && done) small.textContent = "Researched";
       });
+      if (this.ui.btnTechStage2 && this.ui.stage2Req) {
+        this.ui.btnTechStage2.classList.toggle("researched", this.stage2Unlocked);
+        this.ui.btnTechStage2.disabled = this.stage2Unlocked || !stage1Done || !this.canAfford(TECH_STAGE_2.cost);
+        this.ui.stage2Req.textContent = this.stage2Unlocked
+          ? "Stage 2 Active"
+          : stage1Done
+            ? "80W · 60F · 50S · 30G"
+            : "Complete Stage 1";
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -2165,6 +2251,11 @@
           ctx.save();
           if (this.townHall.hitFlash > 0) ctx.filter = "brightness(1.35) sepia(0.35)";
           ctx.drawImage(this.sprites.townhall, this.townHall.x - 64, this.townHall.y - 84);
+          if (this.stage2Unlocked) {
+            ctx.strokeStyle = "#f4c430";
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(this.townHall.x - 42, this.townHall.y - 34, 84, 52);
+          }
           ctx.restore();
           this.drawHpBar(ctx, this.townHall.x, this.townHall.y - 84, 62, this.townHall.hp / this.townHall.maxHp);
         },

@@ -916,3 +916,15 @@ h2 {
   border-color: var(--accent);
   color: #1f5c37;
 }
+
+/* ---------- Phase 8: Tech Stage 2 ---------- */
+.stage2-btn {
+  border-color: rgba(201, 146, 29, 0.55);
+  background: rgba(255, 248, 224, 0.92);
+}
+
+.stage2-btn.researched {
+  background: linear-gradient(180deg, #f9e498, #eed06b);
+  border-color: #b88212;
+  color: #5c3d04;
+}
