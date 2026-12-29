@@ -68,6 +68,16 @@
       popBonus: 0,
       buildRadius: 38,
     },
+    storage: {
+      name: "Storage",
+      cost: { wood: 25, food: 0, stone: 15, gold: 0 },
+      w: 56,
+      h: 44,
+      hp: 100,
+      popBonus: 0,
+      gatherBonus: 2,
+      buildRadius: 34,
+    },
     tower: {
       name: "Watchtower",
       cost: { wood: 30, food: 0, stone: 25, gold: 10 },
@@ -574,6 +584,32 @@
       g.strokeStyle = "#b68854";
       g.lineWidth = 3;
       g.strokeRect(5, 7, 76, 46);
+    });
+
+    // Storage Barn
+    sprites.storage = makeCanvas(68, 60, (g) => {
+      g.fillStyle = "#8c959c";
+      g.fillRect(10, 44, 48, 10);
+      g.fillStyle = "#dfc699";
+      g.fillRect(12, 24, 44, 22);
+      g.fillStyle = "#6c4829";
+      g.fillRect(12, 24, 5, 22);
+      g.fillRect(51, 24, 5, 22);
+      g.fillRect(26, 30, 16, 16);
+      g.fillStyle = "#8b5a2b";
+      g.beginPath();
+      g.moveTo(6, 26);
+      g.lineTo(34, 8);
+      g.lineTo(62, 26);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#a8703b";
+      g.beginPath();
+      g.moveTo(6, 26);
+      g.lineTo(34, 8);
+      g.lineTo(34, 26);
+      g.closePath();
+      g.fill();
     });
 
     // Watchtower
@@ -1181,7 +1217,8 @@
         }
         return false;
       }
-      const take = Math.min(node.amount, node.yield + (collector && collector.kind === "chief" ? 2 : 0));
+      const storageBonus = this.buildings.filter((b) => b.type === "storage").length * 2;
+      const take = Math.min(node.amount, node.yield + storageBonus + (collector && collector.kind === "chief" ? 2 : 0));
       node.amount -= take;
       node.shake = 1;
       this.addResource(node.kind, take, node.x, node.y - 26);
@@ -2036,6 +2073,9 @@
             if (b.type === "house") {
               this.drawShadow(ctx, b.x, b.y + 19, 34, 12);
               ctx.drawImage(this.sprites.house, b.x - 36, b.y - 40);
+            } else if (b.type === "storage") {
+              this.drawShadow(ctx, b.x, b.y + 19, 32, 11);
+              ctx.drawImage(this.sprites.storage, b.x - 34, b.y - 34);
             } else if (b.type === "tower") {
               this.drawShadow(ctx, b.x, b.y + 21, 24, 10);
               ctx.drawImage(this.sprites.tower, b.x - 30, b.y - 54);
@@ -2151,6 +2191,7 @@
         ctx.globalAlpha = 0.62;
         if (this.buildMode === "house") ctx.drawImage(this.sprites.house, wx - 36, wy - 40);
         else if (this.buildMode === "farm") ctx.drawImage(this.sprites.farm, wx - 43, wy - 30);
+        else if (this.buildMode === "storage") ctx.drawImage(this.sprites.storage, wx - 34, wy - 34);
         else ctx.drawImage(this.sprites.tower, wx - 30, wy - 54);
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = valid ? "rgba(56, 193, 114, 0.28)" : "rgba(217, 62, 50, 0.32)";
