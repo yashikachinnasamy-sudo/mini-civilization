@@ -994,6 +994,10 @@
       this.popGrowthTimer = 0;
       this.upkeepTimer = 0;
       this.countdownTimer = 180; // 3:00 countdown timer
+      this.hazardTimer = 16;
+      this.hazardWarnings = [];
+      this.fires = [];
+      this.tempBlockages = [];
       this.objNotified = { buildings: false, pop: false, wood: false };
       this.techs = { tools: false, masonry: false, granary: false };
       this.stage2Unlocked = false;
@@ -1314,6 +1318,9 @@
       }
       for (const b of this.buildings) {
         if (Collision.checkAABB(nodeBox, getEntityAABB(b))) return false;
+      }
+      for (const blk of this.tempBlockages) {
+        if (blk.nodeId === node.id) return false;
       }
       return true;
     }
@@ -1816,6 +1823,14 @@
         }
       }
 
+      // Dynamic Environmental Hazards (with 2.5s visual warning)
+      this.hazardTimer -= dt;
+      if (this.hazardTimer <= 0) {
+        this.hazardTimer = Math.max(12, 20 - this.day * 1.2);
+        this.spawnHazardWarning();
+      }
+      this.updateHazards(dt);
+
       // Update player Chief movement
       this.updateChief(dt);
 
@@ -1872,6 +1887,7 @@
 
       // Remove depleted nodes & dead raiders
       this.nodes = this.nodes.filter((n) => n.amount > 0);
+      this.obstacles = this.obstacles.filter((o) => !o.tempLife || o.tempLife > 0);
       this.raiders = this.raiders.filter((r) => {
         if (r.hp <= 0) {
           this.stats.defeated += 1;
@@ -1909,6 +1925,94 @@
       ) {
         this.age = 2;
         this.setState(GameState.VICTORY);
+      }
+    }
+
+    spawnHazardWarning() {
+      const types = ["fire", "rockfall", "blockage"];
+      const kind = types[Math.floor(Math.random() * types.length)];
+      let x = ISLAND_CX + (Math.random() - 0.5) * 420;
+      let y = ISLAND_CY + (Math.random() - 0.5) * 240;
+      let nodeId = null;
+
+      if (kind === "blockage" && this.nodes.length > 0) {
+        const n = this.nodes[Math.floor(Math.random() * this.nodes.length)];
+        x = n.x;
+        y = n.y;
+        nodeId = n.id;
+      }
+      this.hazardWarnings.push({ kind, x, y, r: 28, timer: 2.5, maxTimer: 2.5, nodeId });
+      const labels = { fire: "Wildfire", rockfall: "Falling Rock", blockage: "Resource Blockage" };
+      this.showToast(`Warning: ${labels[kind]} incoming!`);
+    }
+
+    updateHazards(dt) {
+      // Countdown warnings -> trigger actual hazard
+      this.hazardWarnings = this.hazardWarnings.filter((w) => {
+        w.timer -= dt;
+        if (w.timer > 0) return true;
+
+        if (w.kind === "fire") {
+          this.fires.push({ x: w.x, y: w.y, r: 22, life: 10.0, spreadTimer: 4.5, dmgTimer: 0 });
+        } else if (w.kind === "rockfall") {
+          this.obstacles.push({ id: this.nextId++, kind: "boulder", x: w.x, y: w.y, hw: 20, hh: 12, tempLife: 12.0 });
+          this.spawnBurst(w.x, w.y, "#96a1ab", 10);
+          this.sound.hit();
+          for (const b of this.buildings) {
+            if (dist(w.x, w.y, b.x, b.y) < 55) {
+              b.hp = Math.max(10, b.hp - 8);
+              b.hitFlash = 1;
+            }
+          }
+        } else if (w.kind === "blockage" && w.nodeId) {
+          this.tempBlockages.push({ nodeId: w.nodeId, x: w.x, y: w.y, life: 14.0 });
+        }
+        return false;
+      });
+
+      // Update active fires (Chief extinguishes on collision; spreads if ignored)
+      this.fires = this.fires.filter((f) => {
+        f.life -= dt;
+        if (f.life <= 0) return false;
+
+        if (Collision.checkCircle(this.chief, f)) {
+          this.spawnBurst(f.x, f.y, "#7dd3fc", 8);
+          this.addFloatingText("Fire Extinguished!", f.x, f.y - 20, "#2c7a4b");
+          this.sound.deposit();
+          return false;
+        }
+
+        f.spreadTimer -= dt;
+        if (f.spreadTimer <= 0 && this.fires.length < 4) {
+          f.spreadTimer = 99;
+          const ang = Math.random() * Math.PI * 2;
+          const nx = f.x + Math.cos(ang) * 48;
+          const ny = f.y + Math.sin(ang) * 48;
+          if (isInsideIsland(nx, ny, 36)) {
+            this.fires.push({ x: nx, y: ny, r: 20, life: 8.0, spreadTimer: 99, dmgTimer: 0 });
+          }
+        }
+
+        f.dmgTimer += dt;
+        if (f.dmgTimer >= 1.0) {
+          f.dmgTimer -= 1.0;
+          for (const b of this.buildings) {
+            if (dist(f.x, f.y, b.x, b.y) < 46) {
+              b.hp = Math.max(10, b.hp - 2);
+              b.hitFlash = 0.5;
+            }
+          }
+        }
+        return true;
+      });
+
+      // Update temporary resource blockages & temporary boulders
+      this.tempBlockages = this.tempBlockages.filter((blk) => {
+        blk.life -= dt;
+        return blk.life > 0;
+      });
+      for (const o of this.obstacles) {
+        if (o.tempLife) o.tempLife -= dt;
       }
     }
 
@@ -2519,6 +2623,55 @@
         ctx.moveTo(a.x - Math.cos(ang) * 7, a.y - Math.sin(ang) * 7);
         ctx.lineTo(a.x + Math.cos(ang) * 7, a.y + Math.sin(ang) * 7);
         ctx.stroke();
+      }
+
+      // Hazard Warnings (pulsing ring before impact)
+      for (const w of this.hazardWarnings) {
+        const pulse = 0.65 + 0.35 * Math.sin(this.elapsed * 14);
+        ctx.save();
+        ctx.strokeStyle = w.kind === "fire" ? "#f97316" : "#ef4444";
+        ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+        ctx.lineWidth = 2.5;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fff";
+        ctx.font = "800 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`! ${w.kind.toUpperCase()}`, w.x, w.y - w.r - 6);
+        ctx.restore();
+      }
+
+      // Active Spreading Fires
+      for (const f of this.fires) {
+        ctx.save();
+        const flicker = Math.sin(this.elapsed * 18 + f.x) * 3;
+        ctx.fillStyle = "rgba(249, 115, 22, 0.82)";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 0.75 + flicker * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - 3, f.r * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Temporary Resource Blockages
+      for (const blk of this.tempBlockages) {
+        ctx.save();
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(blk.x, blk.y, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#dc2626";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("BLOCKED", blk.x, blk.y - 26);
+        ctx.restore();
       }
 
       // Building placement ghost preview (snapped to grid)
