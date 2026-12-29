@@ -1012,6 +1012,8 @@
       this.farmTimer = 0;
       this.popGrowthTimer = 0;
       this.upkeepTimer = 0;
+      this.balanceTimer = 0;
+      this.foodWarningShown = false;
       this.countdownTimer = 180; // 3:00 countdown timer
       this.hazardTimer = 16;
       this.fortifyTimer = 0;
@@ -1890,7 +1892,26 @@
         this.popGrowthTimer = 0;
       }
 
-      // Population Food Upkeep (consumption)
+      // Population Food Upkeep (consumption) & Insufficient Food Warning
+      if (this.resources.food < 15 && !this.foodWarningShown) {
+        this.foodWarningShown = true;
+        this.showToast("Warning: Food is low! Build Farms or gather berries.");
+      } else if (this.resources.food >= 25) {
+        this.foodWarningShown = false;
+      }
+
+      // Balanced Settlement Reward (every 15s of healthy food, pop & hall HP)
+      if (this.units.length >= 4 && this.resources.food >= 30 && this.townHall.hp >= 80) {
+        this.balanceTimer += dt;
+        if (this.balanceTimer >= 15.0) {
+          this.balanceTimer -= 15.0;
+          this.addResource("gold", 10, this.townHall.x, this.townHall.y - 62);
+          this.showToast("Balanced Settlement Bonus: +10 Gold!");
+        }
+      } else {
+        this.balanceTimer = 0;
+      }
+
       this.upkeepTimer += dt;
       if (this.upkeepTimer >= 12.0) {
         this.upkeepTimer -= 12.0;
