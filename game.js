@@ -1346,6 +1346,7 @@
 
     getDamageMultiplier(x, y) {
       let mult = this.fortifyTimer > 0 ? 0.4 : 1.0;
+      if (this.stage2Unlocked) mult *= 0.75;
       const nearTower = this.buildings.some((b) => b.type === "tower" && dist(x, y, b.x, b.y) <= 130);
       if (nearTower) mult *= 0.5;
       return mult;
@@ -1428,8 +1429,8 @@
     unlockStage2() {
       if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
       const stage1Done = Object.values(this.techs).every(Boolean);
-      if (!stage1Done) {
-        this.showToast("Complete all Stage 1 technologies first!");
+      if (!stage1Done || this.buildings.length < 2) {
+        this.showToast("Complete Stage 1 and build 2 structures first!");
         return false;
       }
       if (!this.canAfford(TECH_STAGE_2.cost)) {
@@ -1468,8 +1469,8 @@
     unlockStage2() {
       if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
       const stage1Done = Object.values(this.techs).every(Boolean);
-      if (!stage1Done) {
-        this.showToast("Complete all Stage 1 technologies first!");
+      if (!stage1Done || this.buildings.length < 2) {
+        this.showToast("Complete Stage 1 and build 2 structures first!");
         return false;
       }
       if (!this.canAfford(TECH_STAGE_2.cost)) {
@@ -1527,8 +1528,8 @@
     unlockStage2() {
       if (this.state !== GameState.PLAYING || this.stage2Unlocked) return false;
       const stage1Done = Object.values(this.techs).every(Boolean);
-      if (!stage1Done) {
-        this.showToast("Complete all Stage 1 technologies first!");
+      if (!stage1Done || this.buildings.length < 2) {
+        this.showToast("Complete Stage 1 and build 2 structures first!");
         return false;
       }
       if (!this.canAfford(TECH_STAGE_2.cost)) {
@@ -1863,11 +1864,12 @@
         if (this.farmTimer >= 4.0) {
           this.farmTimer -= 4.0;
           const granaryBonus = (this.techs.granary ? 4 : 0) + (this.stage2Unlocked ? 6 : 0);
+          const prodBonus = this.stage2Unlocked ? 3 : 0;
           for (const f of farms) this.addResource("food", 5 + granaryBonus, f.x, f.y - 18);
-          for (const l of lumbers) this.addResource("wood", 5, l.x, l.y - 18);
+          for (const l of lumbers) this.addResource("wood", 5 + prodBonus, l.x, l.y - 18);
           for (const m of mines) {
-            this.addResource("stone", 4, m.x, m.y - 18);
-            this.addResource("gold", 2, m.x, m.y - 32);
+            this.addResource("stone", 4 + prodBonus, m.x, m.y - 18);
+            this.addResource("gold", 2 + (this.stage2Unlocked ? 1 : 0), m.x, m.y - 32);
           }
         }
       }
@@ -2516,13 +2518,14 @@
         if (small && done) small.textContent = "Researched";
       });
       if (this.ui.btnTechStage2 && this.ui.stage2Req) {
+        const milestoneDone = stage1Done && this.buildings.length >= 2;
         this.ui.btnTechStage2.classList.toggle("researched", this.stage2Unlocked);
-        this.ui.btnTechStage2.disabled = this.stage2Unlocked || !stage1Done || !this.canAfford(TECH_STAGE_2.cost);
+        this.ui.btnTechStage2.disabled = this.stage2Unlocked || !milestoneDone || !this.canAfford(TECH_STAGE_2.cost);
         this.ui.stage2Req.textContent = this.stage2Unlocked
           ? "Stage 2 Active"
-          : stage1Done
+          : milestoneDone
             ? "80W · 60F · 50S · 30G"
-            : "Complete Stage 1";
+            : "Stage 1 + 2 Bldgs";
       }
     }
 
