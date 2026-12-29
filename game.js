@@ -910,6 +910,7 @@
         btnRestart: $("btn-restart"),
         btnRecruit: $("btn-recruit"),
         btnFortify: $("btn-fortify"),
+        btnRotateBuild: $("btn-rotate-build"),
         btnCancelBuild: $("btn-cancel-build"),
         buildButtons: Array.from(document.querySelectorAll("[data-build]")),
         techBar: $("tech-bar"),
@@ -1002,6 +1003,8 @@
       const lvl = this.getLevel();
       this.endlessMode = false;
       this.buildMode = null;
+      this.buildRotation = 0;
+      this.selectedBuildingId = null;
       this.nextId = 1;
 
       this.resources = { ...lvl.startRes };
@@ -1489,14 +1492,47 @@
       return true;
     }
 
+    getRotatedDims(type, rot = this.buildRotation) {
+      const spec = BUILDINGS[type];
+      if (!spec) return { w: 40, h: 40 };
+      const swapped = rot === 90 || rot === 270;
+      return { w: swapped ? spec.h : spec.w, h: swapped ? spec.w : spec.h };
+    }
+
+    rotateBuild() {
+      if (!this.buildMode) return;
+      this.buildRotation = (this.buildRotation + 90) % 360;
+      this.showToast(`Rotated ${BUILDINGS[this.buildMode].name} (${this.buildRotation}°)`);
+    }
+
+    demolishSelectedBuilding() {
+      if (!this.selectedBuildingId) return false;
+      const idx = this.buildings.findIndex((b) => b.id === this.selectedBuildingId);
+      if (idx === -1) return false;
+      const b = this.buildings[idx];
+      const spec = BUILDINGS[b.type];
+      const refundW = Math.floor((spec.cost.wood || 0) * 0.5);
+      const refundS = Math.floor((spec.cost.stone || 0) * 0.5);
+      this.buildings.splice(idx, 1);
+      this.selectedBuildingId = null;
+      if (refundW > 0) this.addResource("wood", refundW, b.x - 14, b.y - 20);
+      if (refundS > 0) this.addResource("stone", refundS, b.x + 14, b.y - 20);
+      this.sound.hit();
+      this.spawnBurst(b.x, b.y, "#d4b483", 10);
+      this.showToast(`Removed ${spec.name} (+${refundW}W +${refundS}S refunded)`);
+      this.syncHUD();
+      return true;
+    }
+
     tryPlaceBuilding(wx, wy) {
       const snapped = this.snapToGrid(wx, wy);
       wx = snapped.x;
       wy = snapped.y;
       const spec = BUILDINGS[this.buildMode];
+      const dims = this.getRotatedDims(this.buildMode);
       if (!spec) return false;
       if (!this.canPlaceBuildingAt(this.buildMode, wx, wy)) {
-        this.showToast("Choose clear flat grass away from obstacles.");
+        this.showToast("Choose clear flat grass away from hazards & obstacles.");
         return false;
       }
       if (!this.canAfford(spec.cost)) {
@@ -1511,8 +1547,9 @@
         type: this.buildMode,
         x: wx,
         y: wy,
-        hw: spec.w / 2,
-        hh: spec.h / 2,
+        hw: dims.w / 2,
+        hh: dims.h / 2,
+        rot: this.buildRotation,
         hp: spec.hp,
         maxHp: spec.hp,
         fireCooldown: 0.4,
@@ -1553,7 +1590,14 @@
       if (!spec) return false;
       if (!isInsideIsland(wx, wy, 56)) return false;
 
-      const testBox = { x: wx - spec.w / 2 - 4, y: wy - spec.h / 2 - 4, w: spec.w + 8, h: spec.h + 8 };
+      const dims = this.getRotatedDims(type);
+      const testBox = { x: wx - dims.w / 2 - 4, y: wy - dims.h / 2 - 4, w: dims.w + 8, h: dims.h + 8 };
+      for (const f of this.fires) {
+        if (dist(wx, wy, f.x, f.y) < f.r + 32) return false;
+      }
+      for (const w of this.hazardWarnings) {
+        if (dist(wx, wy, w.x, w.y) < w.r + 28) return false;
+      }
       for (const r of this.getRivers()) {
         if (Collision.checkAABB(testBox, r)) return false;
       }
@@ -1588,6 +1632,8 @@
 
         if (key === "h") this.toggleHitboxes();
         else if (key === "m") this.toggleAudio();
+        else if (key === "q" && this.buildMode) this.rotateBuild();
+        else if ((key === "delete" || key === "backspace") && this.selectedBuildingId) this.demolishSelectedBuilding();
         else if (key === "r" && this.state !== GameState.MENU) this.startNewGame();
         else if (key === "p") this.togglePause();
         else if (key === "escape") {
@@ -1642,6 +1688,18 @@
           this.repairStructure(repairTarget);
           return;
         }
+
+        // Check if clicking an existing building to select/inspect (Delete/Backspace to remove)
+        const clickedBld = this.buildings.find(
+          (b) => pt.x >= b.x - b.hw && pt.x <= b.x + b.hw && pt.y >= b.y - b.hh && pt.y <= b.y + b.hh
+        );
+        if (clickedBld) {
+          this.selectedBuildingId = clickedBld.id;
+          const spec = BUILDINGS[clickedBld.type];
+          this.showToast(`${spec.name} (${clickedBld.hp}/${clickedBld.maxHp} HP) · Press Del to remove`);
+          return;
+        }
+        this.selectedBuildingId = null;
 
         // Check if clicking a resource node (trees -> wood, rocks -> stone, berries -> food)
         const clickedNode = this.nodes.find(
@@ -1718,6 +1776,7 @@
       this.ui.btnRestart.addEventListener("click", () => this.startNewGame());
       this.ui.btnRecruit.addEventListener("click", () => this.recruitVillager());
       if (this.ui.btnFortify) this.ui.btnFortify.addEventListener("click", () => this.activateFortify());
+      if (this.ui.btnRotateBuild) this.ui.btnRotateBuild.addEventListener("click", () => this.rotateBuild());
       this.ui.btnCancelBuild.addEventListener("click", () => this.setBuildMode(null));
       this.ui.buildButtons.forEach((btn) => {
         btn.addEventListener("click", () => this.setBuildMode(btn.dataset.build));
@@ -2796,7 +2855,7 @@
         const wx = snapped.x;
         const wy = snapped.y;
         const valid = this.canPlaceBuildingAt(this.buildMode, wx, wy);
-        const spec = BUILDINGS[this.buildMode];
+        const dims = this.getRotatedDims(this.buildMode);
         ctx.save();
         ctx.globalAlpha = 0.62;
         if (this.buildMode === "house") ctx.drawImage(this.sprites.house, wx - 36, wy - 40);
@@ -2807,8 +2866,8 @@
         ctx.fillStyle = valid ? "rgba(56, 193, 114, 0.28)" : "rgba(217, 62, 50, 0.32)";
         ctx.strokeStyle = valid ? "#26a65b" : "#d93e32";
         ctx.lineWidth = 2;
-        ctx.fillRect(wx - spec.w / 2, wy - spec.h / 2, spec.w, spec.h);
-        ctx.strokeRect(wx - spec.w / 2, wy - spec.h / 2, spec.w, spec.h);
+        ctx.fillRect(wx - dims.w / 2, wy - dims.h / 2, dims.w, dims.h);
+        ctx.strokeRect(wx - dims.w / 2, wy - dims.h / 2, dims.w, dims.h);
         ctx.restore();
       }
 
