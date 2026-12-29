@@ -69,11 +69,26 @@
 
   const VILLAGER_COST = { wood: 0, food: 25, stone: 0, gold: 0 };
 
-  const GOAL = Object.freeze({
-    structures: 3,
-    population: 6,
-    wood: 100,
-  });
+  const LEVELS = Object.freeze([
+    {
+      name: "Sunlit Hamlet",
+      raiderDelay: 28,
+      startRes: { wood: 40, food: 40, stone: 20, gold: 15 },
+      goal: { structures: 3, population: 6, wood: 100 },
+    },
+    {
+      name: "Timberholm",
+      raiderDelay: 21,
+      startRes: { wood: 35, food: 35, stone: 15, gold: 10 },
+      goal: { structures: 4, population: 8, wood: 150 },
+    },
+    {
+      name: "Ironcrest",
+      raiderDelay: 15,
+      startRes: { wood: 30, food: 30, stone: 15, gold: 10 },
+      goal: { structures: 5, population: 10, wood: 200 },
+    },
+  ]);
 
   // =========================================================================
   // 2. Collision Detection & Resolution Module
@@ -667,6 +682,8 @@
       // State Machine
       this.state = GameState.BOOT;
       this.endlessMode = false;
+      this.selectedLevelIndex = 0;
+      this.simSpeed = 1.0;
 
       // Input state
       this.keys = new Set();
@@ -780,12 +797,22 @@
         overlayPause: $("overlay-pause"),
         overlayVictory: $("overlay-victory"),
         overlayGameover: $("overlay-gameover"),
-        controlsPanel: $("controls-panel"),
+        selectedLevelTag: $("selected-level-tag"),
+        btnLevelSelect: $("btn-level-select"),
+        btnInstructions: $("btn-instructions"),
+        btnSettings: $("btn-settings"),
+        panelLevels: $("panel-levels"),
+        panelInstructions: $("panel-instructions"),
+        panelSettings: $("panel-settings"),
+        levelCards: Array.from(document.querySelectorAll(".level-card")),
+        closePanelBtns: Array.from(document.querySelectorAll("[data-close-panel]")),
+        btnSettingAudio: $("btn-setting-audio"),
+        btnSettingHitbox: $("btn-setting-hitbox"),
+        btnSettingSpeed: $("btn-setting-speed"),
         pauseStats: $("pause-stats"),
         victoryStats: $("victory-stats"),
         gameoverStats: $("gameover-stats"),
         btnStart: $("btn-start"),
-        btnControlsToggle: $("btn-controls-toggle"),
         btnResume: $("btn-resume"),
         btnPauseRestart: $("btn-pause-restart"),
         btnPauseMenu: $("btn-pause-menu"),
@@ -797,16 +824,25 @@
       };
     }
 
+    getLevel() {
+      return LEVELS[this.selectedLevelIndex] || LEVELS[0];
+    }
+
+    getGoal() {
+      return this.getLevel().goal;
+    }
+
     resetWorldData() {
+      const lvl = this.getLevel();
       this.endlessMode = false;
       this.buildMode = null;
       this.nextId = 1;
 
-      this.resources = { wood: 40, food: 40, stone: 20, gold: 15 };
+      this.resources = { ...lvl.startRes };
       this.day = 1;
       this.dayTimer = 0;
       this.age = 1;
-      this.raiderTimer = 28;
+      this.raiderTimer = lvl.raiderDelay;
       this.farmTimer = 0;
       this.totalCollisions = 0;
       this.activeCollisions = 0;
@@ -1208,8 +1244,26 @@
 
       // UI Buttons
       this.ui.btnStart.addEventListener("click", () => this.startNewGame());
-      this.ui.btnControlsToggle.addEventListener("click", () => {
-        this.ui.controlsPanel.classList.toggle("hidden");
+      this.ui.btnLevelSelect.addEventListener("click", () => this.toggleMenuPanel("panelLevels", this.ui.btnLevelSelect));
+      this.ui.btnInstructions.addEventListener("click", () => this.toggleMenuPanel("panelInstructions", this.ui.btnInstructions));
+      this.ui.btnSettings.addEventListener("click", () => this.toggleMenuPanel("panelSettings", this.ui.btnSettings));
+      this.ui.closePanelBtns.forEach((btn) => {
+        btn.addEventListener("click", () => this.toggleMenuPanel(null, null));
+      });
+      this.ui.levelCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          this.selectedLevelIndex = Number(card.dataset.level) || 0;
+          this.ui.levelCards.forEach((c) => c.classList.toggle("active", c === card));
+          this.ui.selectedLevelTag.textContent = this.getLevel().name;
+          this.syncHUD();
+        });
+      });
+      this.ui.btnSettingAudio.addEventListener("click", () => this.toggleAudio());
+      this.ui.btnSettingHitbox.addEventListener("click", () => this.toggleHitboxes());
+      this.ui.btnSettingSpeed.addEventListener("click", () => {
+        this.simSpeed = this.simSpeed === 1.0 ? 1.25 : 1.0;
+        this.ui.btnSettingSpeed.textContent = `${this.simSpeed.toFixed(2).replace(/\.00$/, ".0")}x`;
+        this.ui.btnSettingSpeed.classList.toggle("on", this.simSpeed > 1.0);
       });
       this.ui.btnResume.addEventListener("click", () => this.setState(GameState.PLAYING));
       this.ui.btnPauseRestart.addEventListener("click", () => this.startNewGame());
@@ -1234,9 +1288,26 @@
       });
     }
 
+    toggleMenuPanel(panelKey, activeBtn) {
+      const panels = [
+        [this.ui.panelLevels, this.ui.btnLevelSelect],
+        [this.ui.panelInstructions, this.ui.btnInstructions],
+        [this.ui.panelSettings, this.ui.btnSettings],
+      ];
+      for (const [panel, btn] of panels) {
+        const shouldOpen = panel === this.ui[panelKey] && panel.classList.contains("hidden");
+        panel.classList.toggle("hidden", !shouldOpen);
+        if (btn) btn.classList.toggle("active", shouldOpen && btn === activeBtn);
+      }
+    }
+
     toggleHitboxes() {
       this.showHitboxes = !this.showHitboxes;
       this.ui.btnHitbox.classList.toggle("active", this.showHitboxes);
+      if (this.ui.btnSettingHitbox) {
+        this.ui.btnSettingHitbox.textContent = this.showHitboxes ? "On" : "Off";
+        this.ui.btnSettingHitbox.classList.toggle("on", this.showHitboxes);
+      }
       this.showToast(this.showHitboxes ? "Collision hitboxes & telemetry ON" : "Collision hitboxes OFF");
     }
 
@@ -1245,6 +1316,10 @@
       const on = this.sound.toggle();
       this.ui.audioLabel.textContent = on ? "Sound On" : "Muted";
       this.ui.btnAudio.classList.toggle("active", !on);
+      if (this.ui.btnSettingAudio) {
+        this.ui.btnSettingAudio.textContent = on ? "On" : "Off";
+        this.ui.btnSettingAudio.classList.toggle("on", on);
+      }
     }
 
     handleResize() {
@@ -1291,7 +1366,7 @@
         }
 
         const handler = this.stateHandlers[this.state];
-        if (handler && handler.update) handler.update(this.dt);
+        if (handler && handler.update) handler.update(this.dt * (this.state === GameState.PLAYING ? this.simSpeed : 1));
 
         if (this.toastTimer > 0) {
           this.toastTimer -= this.dt;
@@ -1438,9 +1513,9 @@
       } else if (
         !this.endlessMode &&
         this.age === 1 &&
-        this.buildings.length >= GOAL.structures &&
-        this.units.length >= GOAL.population &&
-        this.resources.wood >= GOAL.wood
+        this.buildings.length >= this.getGoal().structures &&
+        this.units.length >= this.getGoal().population &&
+        this.resources.wood >= this.getGoal().wood
       ) {
         this.age = 2;
         this.setState(GameState.VICTORY);
@@ -1774,13 +1849,14 @@
       else if (this.state === GameState.GAME_OVER) badge.classList.add("is-gameover");
 
       // Objectives
-      const bDone = this.buildings.length >= GOAL.structures;
-      const pDone = this.units.length >= GOAL.population;
-      const wDone = this.resources.wood >= GOAL.wood;
+      const goal = this.getGoal();
+      const bDone = this.buildings.length >= goal.structures;
+      const pDone = this.units.length >= goal.population;
+      const wDone = this.resources.wood >= goal.wood;
       this.ui.objectiveItems.innerHTML = `
-        <span class="${bDone ? "done" : ""}">Buildings ${Math.min(this.buildings.length, GOAL.structures)}/${GOAL.structures}</span>
-        <span class="${pDone ? "done" : ""}">Pop ${Math.min(this.units.length, GOAL.population)}/${GOAL.population}</span>
-        <span class="${wDone ? "done" : ""}">Wood ${Math.min(this.resources.wood, GOAL.wood)}/${GOAL.wood}</span>
+        <span class="${bDone ? "done" : ""}">Buildings ${Math.min(this.buildings.length, goal.structures)}/${goal.structures}</span>
+        <span class="${pDone ? "done" : ""}">Pop ${Math.min(this.units.length, goal.population)}/${goal.population}</span>
+        <span class="${wDone ? "done" : ""}">Wood ${Math.min(this.resources.wood, goal.wood)}/${goal.wood}</span>
       `;
 
       // Affordability states

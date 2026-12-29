@@ -634,3 +634,187 @@ h2 {
     display: none;
   }
 }
+
+/* ---------- Phase 2: Medieval Main Menu & Subpanels ---------- */
+.medieval-card {
+  width: min(500px, 100%);
+  border: 2px solid #7d5329;
+  background: linear-gradient(180deg, rgba(252, 246, 231, 0.96), rgba(242, 230, 204, 0.95));
+  box-shadow: 0 24px 60px rgba(10, 31, 41, 0.45), inset 0 0 0 3px rgba(201, 146, 29, 0.22);
+}
+
+.crest-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.crest-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 2px solid #6b4423;
+  box-shadow: 0 3px 8px rgba(47, 32, 20, 0.2);
+}
+
+.crest-hall {
+  background: linear-gradient(180deg, #b8442c 0 42%, #f1e3c4 42% 100%);
+}
+
+.crest-house {
+  background: linear-gradient(180deg, #d46e48 0 45%, #efe2c4 45% 100%);
+}
+
+.crest-tower {
+  background: linear-gradient(180deg, #2d75b8 0 25%, #8d99a3 25% 100%);
+}
+
+.vertical-menu {
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vertical-menu .primary-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.menu-grid-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.menu-grid-btns .secondary-btn {
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.menu-grid-btns .secondary-btn.active {
+  background: #e5f3ea;
+  border-color: var(--accent);
+  color: #1f5c37;
+}
+
+.menu-subpanel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(94, 62, 34, 0.24);
+  text-align: left;
+}
+
+.subpanel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.subpanel-header h3 {
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: 15px;
+  color: #2f2014;
+}
+
+.mini-close {
+  border: 1px solid rgba(79, 53, 32, 0.25);
+  background: rgba(249, 243, 227, 0.9);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+  cursor: pointer;
+}
+
+.mini-close:hover {
+  background: #fff;
+  color: var(--ink);
+}
+
+.level-list {
+  display: grid;
+  gap: 7px;
+}
+
+.level-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(79, 53, 32, 0.22);
+  background: rgba(255, 255, 255, 0.85);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.level-card strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.level-card small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.level-card.active {
+  background: #dff3e6;
+  border-color: var(--accent);
+}
+
+.simple-intro {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.settings-list {
+  display: grid;
+  gap: 8px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.toggle-pill {
+  min-width: 62px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(79, 53, 32, 0.25);
+  background: #ebe3cf;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toggle-pill.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}

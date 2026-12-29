@@ -129,25 +129,86 @@
 
     <!-- MENU Overlay -->
     <section id="overlay-menu" class="overlay" aria-label="Main Menu">
-      <div class="card menu-card">
-        <div class="badge">Phase 1 · Project Initialization</div>
+      <div class="card menu-card medieval-card">
+        <div class="crest-row" aria-hidden="true">
+          <span class="crest-icon crest-hall"></span>
+          <span class="crest-icon crest-house"></span>
+          <span class="crest-icon crest-tower"></span>
+        </div>
+        <div class="badge gold-badge">Phase 2 · Main Menu &amp; Introduction</div>
         <h1>Mini Civilisation</h1>
         <p class="subtitle">
-          Gather resources, build your island hamlet, collide with the living world, and guide your settlers into the Bronze Age.
+          <strong>Objective:</strong> Gather Wood, Food, Stone &amp; Gold, build Houses, Farms &amp; Watchtowers, and grow your village into the Bronze Age while defending against Raiders.
         </p>
 
-        <div class="menu-actions">
-          <button id="btn-start" class="primary-btn" type="button">Start Settlement</button>
-          <button id="btn-controls-toggle" class="secondary-btn" type="button">Controls &amp; Info</button>
+        <div class="menu-actions vertical-menu">
+          <button id="btn-start" class="primary-btn" type="button">Play <span id="selected-level-tag" class="btn-tag">Sunlit Hamlet</span></button>
+          <div class="menu-grid-btns">
+            <button id="btn-level-select" class="secondary-btn" type="button">Level Select</button>
+            <button id="btn-instructions" class="secondary-btn" type="button">Instructions</button>
+            <button id="btn-settings" class="secondary-btn" type="button">Settings</button>
+          </div>
         </div>
 
-        <div id="controls-panel" class="controls-panel hidden">
-          <div class="ctrl-row"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Move the Chief &amp; gather on collision</span></div>
-          <div class="ctrl-row"><kbd>Click</kbd><span>Command Chief to move, gather, or build</span></div>
-          <div class="ctrl-row"><kbd>H</kbd><span>Toggle hitbox &amp; collision debug view</span></div>
-          <div class="ctrl-row"><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause or cancel building placement</span></div>
-          <div class="ctrl-row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>House · Farm · Tower · Recruit</span></div>
-          <div class="ctrl-row"><kbd>M</kbd> / <kbd>R</kbd><span>Mute audio · Quick restart</span></div>
+        <!-- Level Select Panel -->
+        <div id="panel-levels" class="menu-subpanel hidden" aria-label="Level Select">
+          <div class="subpanel-header">
+            <h3>Choose Your Island</h3>
+            <button class="mini-close" data-close-panel="panel-levels" type="button">Close</button>
+          </div>
+          <div class="level-list">
+            <button class="level-card active" data-level="0" type="button">
+              <strong>1. Sunlit Hamlet</strong>
+              <small>Easy · Goal: 3 Buildings, 6 Pop, 100 Wood</small>
+            </button>
+            <button class="level-card" data-level="1" type="button">
+              <strong>2. Timberholm</strong>
+              <small>Normal · Goal: 4 Buildings, 8 Pop, 150 Wood</small>
+            </button>
+            <button class="level-card" data-level="2" type="button">
+              <strong>3. Ironcrest</strong>
+              <small>Hard · Goal: 5 Buildings, 10 Pop, 200 Wood</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- Instructions Panel -->
+        <div id="panel-instructions" class="menu-subpanel hidden" aria-label="Instructions">
+          <div class="subpanel-header">
+            <h3>How to Play</h3>
+            <button class="mini-close" data-close-panel="panel-instructions" type="button">Close</button>
+          </div>
+          <p class="simple-intro">
+            Move your Chief into trees, berry bushes, stone, or gold to gather resources. Villagers gather automatically and return cargo to the Town Hall. Build Houses (+3 Pop), Farms (+Food), and Watchtowers (defend against Raiders) to reach Age II!
+          </p>
+          <div class="controls-panel">
+            <div class="ctrl-row"><kbd>WASD</kbd> / <kbd>Arrows</kbd><span>Move Chief &amp; gather on collision</span></div>
+            <div class="ctrl-row"><kbd>Click</kbd><span>Move, gather, or place selected building</span></div>
+            <div class="ctrl-row"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd><span>House · Farm · Tower · Recruit Villager</span></div>
+            <div class="ctrl-row"><kbd>H</kbd> / <kbd>P</kbd> / <kbd>M</kbd><span>Hitboxes · Pause · Mute Audio</span></div>
+          </div>
+        </div>
+
+        <!-- Settings Panel -->
+        <div id="panel-settings" class="menu-subpanel hidden" aria-label="Settings">
+          <div class="subpanel-header">
+            <h3>Settings</h3>
+            <button class="mini-close" data-close-panel="panel-settings" type="button">Close</button>
+          </div>
+          <div class="settings-list">
+            <label class="setting-row">
+              <span>Sound Effects</span>
+              <button id="btn-setting-audio" class="toggle-pill on" type="button">On</button>
+            </label>
+            <label class="setting-row">
+              <span>Show Hitboxes (Debug)</span>
+              <button id="btn-setting-hitbox" class="toggle-pill" type="button">Off</button>
+            </label>
+            <label class="setting-row">
+              <span>Game Speed</span>
+              <button id="btn-setting-speed" class="toggle-pill on" type="button">1.0x</button>
+            </label>
+          </div>
         </div>
 
         <div class="tech-tags">
