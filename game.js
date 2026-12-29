@@ -139,6 +139,11 @@
       cost: { wood: 40, food: 30, stone: 0, gold: 0 },
       minPop: 6,
     },
+    optics: {
+      name: "Tower Optics",
+      cost: { wood: 25, food: 0, stone: 20, gold: 10 },
+      minPop: 4,
+    },
   });
 
   const LEVELS = Object.freeze([
@@ -1024,7 +1029,7 @@
       this.fires = [];
       this.tempBlockages = [];
       this.objNotified = { buildings: false, pop: false, wood: false };
-      this.techs = { tools: false, masonry: false, granary: false };
+      this.techs = { tools: false, masonry: false, granary: false, optics: false };
       this.stage2Unlocked = false;
       this.totalCollisions = 0;
       this.activeCollisions = 0;
@@ -2305,13 +2310,15 @@
 
     updateTowers(dt) {
       const spec = BUILDINGS.tower;
+      const rangeBonus = this.techs.optics ? 1.4 : 1.0;
+      const dmgBonus = this.techs.optics ? 6 : 0;
       for (const b of this.buildings) {
         if (b.type !== "tower") continue;
         b.fireCooldown -= dt;
         if (b.fireCooldown > 0 || this.raiders.length === 0) continue;
 
         let target = null;
-        let minD = spec.range;
+        let minD = spec.range * rangeBonus;
         for (const r of this.raiders) {
           const d = dist(b.x, b.y, r.x, r.y);
           if (d < minD) {
@@ -2328,7 +2335,7 @@
             vx: 0,
             vy: 0,
             speed: 380,
-            damage: spec.damage,
+            damage: spec.damage + dmgBonus,
             life: 1.6,
           });
           this.sound.arrow();
@@ -2592,11 +2599,11 @@
 
       // Tech Stage 1 & Stage 2 progress
       const researchedCount = Object.values(this.techs).filter(Boolean).length;
-      const stage1Done = researchedCount === 3;
+      const stage1Done = researchedCount === Object.keys(TECH_STAGE_1).length;
       if (this.ui.techProgress) {
         this.ui.techProgress.textContent = this.stage2Unlocked
           ? "Stage 2 · Advanced Civ"
-          : `Stage 1: ${researchedCount}/3`;
+          : `Stage 1: ${researchedCount}/${Object.keys(TECH_STAGE_1).length}`;
       }
       this.ui.techButtons.forEach((btn) => {
         const id = btn.dataset.tech;
