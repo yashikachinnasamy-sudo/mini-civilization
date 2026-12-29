@@ -17,10 +17,25 @@
   // =========================================================================
   const WORLD_W = 1280;
   const WORLD_H = 720;
+  const TILE_SIZE = 44; // Grid cell size for snapping buildings
   const ISLAND_CX = WORLD_W / 2;
   const ISLAND_CY = WORLD_H / 2 + 12;
   const ISLAND_RX = 530;
   const ISLAND_RY = 278;
+
+  // Visible Settlement Areas (empty land plots for grid-based building)
+  const SETTLEMENT_ZONES = Object.freeze([
+    { name: "West Hamlet Plot", x: 376, y: 276, w: 176, h: 176 },
+    { name: "East Hamlet Plot", x: 728, y: 276, w: 176, h: 176 },
+  ]);
+
+  // Top-down winding river & bridge crossings
+  const RIVER_RECTS = Object.freeze([
+    { x: 228, y: 120, w: 46, h: 480 },
+  ]);
+  const BRIDGES = Object.freeze([
+    { x: 222, y: 334, w: 58, h: 52 },
+  ]);
 
   const MAX_DT = 0.05; // Clamp delta time to prevent tunneling after tab switch
   const DAY_DURATION = 26; // seconds per in-game day
@@ -646,6 +661,22 @@
     sprites.raider_0 = makeCanvas(32, 34, (g) => drawPerson(g, "#9f2f26", "#42211d", "#2c1e1a", 1, false, true));
     sprites.raider_1 = makeCanvas(32, 34, (g) => drawPerson(g, "#9f2f26", "#42211d", "#2c1e1a", -1, false, true));
 
+    // Static Boulder Obstacle
+    sprites.boulder = makeCanvas(52, 44, (g) => {
+      g.fillStyle = "#5b636b";
+      g.beginPath();
+      g.ellipse(26, 26, 21, 14, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#76808a";
+      g.beginPath();
+      g.ellipse(23, 22, 16, 10, -0.2, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#96a1ab";
+      g.beginPath();
+      g.ellipse(19, 18, 8, 5, -0.2, 0, Math.PI * 2);
+      g.fill();
+    });
+
     return sprites;
   }
 
@@ -864,6 +895,11 @@
 
       this.buildings = [];
       this.nodes = [];
+      this.obstacles = [
+        { id: this.nextId++, kind: "boulder", x: ISLAND_CX - 155, y: ISLAND_CY - 125, hw: 20, hh: 12 },
+        { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 165, y: ISLAND_CY + 115, hw: 20, hh: 12 },
+        { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 20, y: ISLAND_CY + 195, hw: 20, hh: 12 },
+      ];
       this.units = [];
       this.raiders = [];
       this.arrows = [];
@@ -1115,7 +1151,17 @@
       this.syncHUD();
     }
 
+    snapToGrid(wx, wy) {
+      return {
+        x: Math.round(wx / TILE_SIZE) * TILE_SIZE,
+        y: Math.round(wy / TILE_SIZE) * TILE_SIZE,
+      };
+    }
+
     tryPlaceBuilding(wx, wy) {
+      const snapped = this.snapToGrid(wx, wy);
+      wx = snapped.x;
+      wy = snapped.y;
       const spec = BUILDINGS[this.buildMode];
       if (!spec) return false;
       if (!this.canPlaceBuildingAt(this.buildMode, wx, wy)) {
@@ -1156,7 +1202,13 @@
       if (!isInsideIsland(wx, wy, 56)) return false;
 
       const testBox = { x: wx - spec.w / 2 - 4, y: wy - spec.h / 2 - 4, w: spec.w + 8, h: spec.h + 8 };
+      for (const r of RIVER_RECTS) {
+        if (Collision.checkAABB(testBox, r)) return false;
+      }
       if (Collision.checkAABB(testBox, getEntityAABB(this.townHall))) return false;
+      for (const o of this.obstacles) {
+        if (Collision.checkAABB(testBox, getEntityAABB(o))) return false;
+      }
       for (const b of this.buildings) {
         if (Collision.checkAABB(testBox, getEntityAABB(b))) return false;
       }
@@ -1443,6 +1495,7 @@
       // --- Collision Detection & Resolution Pass ---
       const solidBoxes = [
         { entity: this.townHall, box: getEntityAABB(this.townHall), kind: "townhall" },
+        ...this.obstacles.map((o) => ({ entity: o, box: getEntityAABB(o), kind: "obstacle" })),
         ...this.buildings.map((b) => ({ entity: b, box: getEntityAABB(b), kind: "building" })),
         ...this.nodes.map((n) => ({ entity: n, box: getEntityAABB(n), kind: "node" })),
       ];
@@ -1982,6 +2035,16 @@
         });
       }
 
+      for (const o of this.obstacles) {
+        drawList.push({
+          y: o.y + o.hh,
+          draw: () => {
+            this.drawShadow(ctx, o.x, o.y + 10, 22, 8);
+            ctx.drawImage(this.sprites.boulder, o.x - 26, o.y - 24);
+          },
+        });
+      }
+
       const drawActor = (actor, prefix) => {
         const frame = Math.floor(actor.animTime) % 2;
         const img = this.sprites[`${prefix}_${frame}`];
@@ -2037,10 +2100,11 @@
         ctx.stroke();
       }
 
-      // Building placement ghost preview
+      // Building placement ghost preview (snapped to grid)
       if (this.state === GameState.PLAYING && this.buildMode && this.pointerWorld.inside) {
-        const wx = this.pointerWorld.x;
-        const wy = this.pointerWorld.y;
+        const snapped = this.snapToGrid(this.pointerWorld.x, this.pointerWorld.y);
+        const wx = snapped.x;
+        const wy = snapped.y;
         const valid = this.canPlaceBuildingAt(this.buildMode, wx, wy);
         const spec = BUILDINGS[this.buildMode];
         ctx.save();
@@ -2123,6 +2187,68 @@
       ctx.ellipse(ISLAND_CX, ISLAND_CY + 24, 132, 74, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Visible Settlement Areas (buildable empty land plots)
+      for (const z of SETTLEMENT_ZONES) {
+        ctx.save();
+        ctx.fillStyle = "rgba(232, 224, 182, 0.22)";
+        ctx.fillRect(z.x, z.y, z.w, z.h);
+        ctx.strokeStyle = this.buildMode ? "rgba(44, 122, 75, 0.72)" : "rgba(118, 86, 46, 0.38)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 5]);
+        ctx.strokeRect(z.x, z.y, z.w, z.h);
+        ctx.setLineDash([]);
+        // Grid lines when in build mode
+        if (this.buildMode) {
+          ctx.strokeStyle = "rgba(44, 122, 75, 0.25)";
+          ctx.lineWidth = 1;
+          for (let gx = z.x + TILE_SIZE; gx < z.x + z.w; gx += TILE_SIZE) {
+            ctx.beginPath(); ctx.moveTo(gx, z.y); ctx.lineTo(gx, z.y + z.h); ctx.stroke();
+          }
+          for (let gy = z.y + TILE_SIZE; gy < z.y + z.h; gy += TILE_SIZE) {
+            ctx.beginPath(); ctx.moveTo(z.x, gy); ctx.lineTo(z.x + z.w, gy); ctx.stroke();
+          }
+        }
+        ctx.fillStyle = "rgba(69, 49, 28, 0.65)";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(z.name.toUpperCase(), z.x + 6, z.y + 13);
+        ctx.restore();
+      }
+
+      // Top-down River & Wooden Bridge
+      for (const r of RIVER_RECTS) {
+        ctx.save();
+        ctx.fillStyle = "#2b8ea6";
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = "#d9c28d";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        // Animated water flow lines
+        ctx.strokeStyle = "rgba(210, 248, 255, 0.45)";
+        ctx.lineWidth = 2;
+        const flow = (this.elapsed * 28) % 36;
+        for (let wy = r.y + flow; wy < r.y + r.h - 10; wy += 36) {
+          ctx.beginPath();
+          ctx.moveTo(r.x + 12, wy);
+          ctx.lineTo(r.x + 12, wy + 14);
+          ctx.moveTo(r.x + 30, wy + 8);
+          ctx.lineTo(r.x + 30, wy + 20);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      for (const br of BRIDGES) {
+        ctx.save();
+        ctx.fillStyle = "#8a5a2e";
+        ctx.fillRect(br.x, br.y, br.w, br.h);
+        ctx.strokeStyle = "#523316";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(br.x, br.y, br.w, br.h);
+        for (let px = br.x + 8; px < br.x + br.w; px += 10) {
+          ctx.beginPath(); ctx.moveTo(px, br.y); ctx.lineTo(px, br.y + br.h); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Wildflowers
       for (const f of this.flowers) {
         ctx.fillStyle = f.c;
@@ -2184,6 +2310,7 @@
       };
 
       drawBox(this.townHall, "rgba(255, 196, 0, 1)");
+      for (const o of this.obstacles) drawBox(o, "rgba(248, 113, 113, 1)");
       for (const b of this.buildings) drawBox(b, "rgba(56, 189, 248, 1)");
       for (const n of this.nodes) drawBox(n, "rgba(134, 239, 172, 1)");
 
