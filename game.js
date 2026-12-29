@@ -922,6 +922,7 @@
         btnPauseRestart: $("btn-pause-restart"),
         btnPauseMenu: $("btn-pause-menu"),
         btnContinue: $("btn-continue"),
+        btnNextLevel: $("btn-next-level"),
         btnVictoryRestart: $("btn-victory-restart"),
         btnVictoryMenu: $("btn-victory-menu"),
         btnRetry: $("btn-retry"),
@@ -1553,6 +1554,15 @@
         this.endlessMode = true;
         this.setState(GameState.PLAYING);
       });
+      if (this.ui.btnNextLevel) {
+        this.ui.btnNextLevel.addEventListener("click", () => {
+          this.selectedLevelIndex = (this.selectedLevelIndex + 1) % LEVELS.length;
+          this.ui.levelCards.forEach((c, idx) => c.classList.toggle("active", idx === this.selectedLevelIndex));
+          if (this.ui.selectedLevelTag) this.ui.selectedLevelTag.textContent = this.getLevel().name;
+          this.startNewGame();
+          this.showToast(`Started ${this.getLevel().name}!`);
+        });
+      }
       this.ui.btnVictoryRestart.addEventListener("click", () => this.startNewGame());
       this.ui.btnVictoryMenu.addEventListener("click", () => this.setState(GameState.MENU));
       this.ui.btnRetry.addEventListener("click", () => this.startNewGame());
@@ -2138,14 +2148,25 @@
       this.toastTimer = 2.6;
     }
 
+    getScore() {
+      const techCount = Object.values(this.techs).filter(Boolean).length + (this.stage2Unlocked ? 2 : 0);
+      return (
+        this.stats.gathered +
+        this.stats.built * 50 +
+        this.units.length * 25 +
+        techCount * 75 +
+        this.stats.defeated * 40
+      );
+    }
+
     updateModalStats(container) {
       container.innerHTML = `
+        <div class="stat-box"><strong>${this.getScore()}</strong><span>Score</span></div>
         <div class="stat-box"><strong>${this.day}</strong><span>Day</span></div>
         <div class="stat-box"><strong>${this.units.length}/${this.getPopCap()}</strong><span>Settlers</span></div>
         <div class="stat-box"><strong>${this.stats.built}</strong><span>Built</span></div>
         <div class="stat-box"><strong>${this.stats.gathered}</strong><span>Gathered</span></div>
         <div class="stat-box"><strong>${this.stats.defeated}</strong><span>Raiders</span></div>
-        <div class="stat-box"><strong>${this.totalCollisions}</strong><span>Collisions</span></div>
       `;
     }
 
@@ -2185,14 +2206,7 @@
 
       // Settlement Progress Score
       if (this.ui.hudScore) {
-        const techCount = Object.values(this.techs).filter(Boolean).length + (this.stage2Unlocked ? 2 : 0);
-        const score =
-          this.stats.gathered +
-          this.stats.built * 50 +
-          this.units.length * 25 +
-          techCount * 75 +
-          this.stats.defeated * 40;
-        this.ui.hudScore.textContent = score;
+        this.ui.hudScore.textContent = this.getScore();
       }
 
       // Countdown Timer (MM:SS)
