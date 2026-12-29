@@ -823,3 +823,17 @@ h2 {
   background: linear-gradient(180deg, #8b5a2b 0 40%, #d4b483 40% 100%);
   border: 1px solid #5c3a1a;
 }
+
+.pop-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(44, 122, 75, 0.14);
+  color: #1f5c37;
+}
+
+.pop-status.is-blocked {
+  background: rgba(185, 56, 44, 0.14);
+  color: #8f241b;
+}

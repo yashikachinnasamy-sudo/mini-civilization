@@ -847,6 +847,7 @@
         resStone: $("res-stone"),
         resGold: $("res-gold"),
         resPop: $("res-pop"),
+        popGrowthStatus: $("pop-growth-status"),
         hudHpBar: $("hud-hp-bar"),
         hudHpText: $("hud-hp-text"),
         hudAge: $("hud-age"),
@@ -911,6 +912,7 @@
       this.age = 1;
       this.raiderTimer = lvl.raiderDelay;
       this.farmTimer = 0;
+      this.popGrowthTimer = 0;
       this.totalCollisions = 0;
       this.activeCollisions = 0;
       this.collisionContacts = [];
@@ -1549,6 +1551,21 @@
         }
       }
 
+      // Automatic Population Growth (requires housing availability & sufficient food)
+      if (this.units.length < this.getPopCap() && this.resources.food >= 25) {
+        this.popGrowthTimer += dt;
+        if (this.popGrowthTimer >= 8.0) {
+          this.popGrowthTimer = 0;
+          this.resources.food -= 15;
+          this.spawnVillager(this.townHall.x + (Math.random() - 0.5) * 34, this.townHall.y + 44);
+          this.sound.build();
+          this.spawnBurst(this.townHall.x, this.townHall.y + 38, "#6ee79c", 10);
+          this.addFloatingText("+1 Settler (Growth)", this.townHall.x, this.townHall.y - 38, "#2c7a4b");
+        }
+      } else {
+        this.popGrowthTimer = 0;
+      }
+
       // Periodic raider waves (gentle early game)
       if (this.day >= 2 || this.buildings.length >= 2) {
         this.raiderTimer -= dt;
@@ -1961,6 +1978,21 @@
       this.ui.resStone.textContent = this.resources.stone;
       this.ui.resGold.textContent = this.resources.gold;
       this.ui.resPop.textContent = `${this.units.length}/${this.getPopCap()}`;
+      if (this.ui.popGrowthStatus) {
+        const hasHousing = this.units.length < this.getPopCap();
+        const hasFood = this.resources.food >= 25;
+        if (!hasHousing) {
+          this.ui.popGrowthStatus.textContent = "Need House";
+          this.ui.popGrowthStatus.classList.add("is-blocked");
+        } else if (!hasFood) {
+          this.ui.popGrowthStatus.textContent = "Need Food";
+          this.ui.popGrowthStatus.classList.add("is-blocked");
+        } else {
+          const pct = Math.min(99, Math.round((this.popGrowthTimer / 8.0) * 100));
+          this.ui.popGrowthStatus.textContent = `Growing ${pct}%`;
+          this.ui.popGrowthStatus.classList.remove("is-blocked");
+        }
+      }
 
       const hpPct = Math.round((this.townHall.hp / this.townHall.maxHp) * 100);
       this.ui.hudHpBar.style.width = `${hpPct}%`;
