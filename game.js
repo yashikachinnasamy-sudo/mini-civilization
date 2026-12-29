@@ -37,6 +37,12 @@
     { x: 222, y: 334, w: 58, h: 52 },
   ]);
 
+  // Blocked Land Areas (rocky/marsh terrain restricting building & movement)
+  const BLOCKED_AREAS = Object.freeze([
+    { name: "Rocky Cliff", x: 588, y: 132, w: 104, h: 54 },
+    { name: "Marshland", x: 860, y: 472, w: 96, h: 58 },
+  ]);
+
   const MAX_DT = 0.05; // Clamp delta time to prevent tunneling after tab switch
   const DAY_DURATION = 26; // seconds per in-game day
 
@@ -1410,6 +1416,9 @@
       for (const r of RIVER_RECTS) {
         if (Collision.checkAABB(testBox, r)) return false;
       }
+      for (const area of BLOCKED_AREAS) {
+        if (Collision.checkAABB(testBox, area)) return false;
+      }
       if (Collision.checkAABB(testBox, getEntityAABB(this.townHall))) return false;
       for (const o of this.obstacles) {
         if (Collision.checkAABB(testBox, getEntityAABB(o))) return false;
@@ -1744,6 +1753,7 @@
       // --- Collision Detection & Resolution Pass ---
       const solidBoxes = [
         { entity: this.townHall, box: getEntityAABB(this.townHall), kind: "townhall" },
+        ...BLOCKED_AREAS.map((area) => ({ entity: area, box: area, kind: "blocked" })),
         ...this.obstacles.map((o) => ({ entity: o, box: getEntityAABB(o), kind: "obstacle" })),
         ...this.buildings.map((b) => ({ entity: b, box: getEntityAABB(b), kind: "building" })),
         ...this.nodes.map((n) => ({ entity: n, box: getEntityAABB(n), kind: "node" })),
@@ -2511,6 +2521,22 @@
         ctx.restore();
       }
 
+      // Blocked Land Areas (rocky/marsh terrain)
+      for (const area of BLOCKED_AREAS) {
+        ctx.save();
+        ctx.fillStyle = "rgba(92, 82, 72, 0.42)";
+        ctx.fillRect(area.x, area.y, area.w, area.h);
+        ctx.strokeStyle = "rgba(185, 56, 44, 0.65)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeRect(area.x, area.y, area.w, area.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(62, 34, 28, 0.78)";
+        ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.fillText(`BLOCKED · ${area.name.toUpperCase()}`, area.x + 6, area.y + 14);
+        ctx.restore();
+      }
+
       // Top-down River & Wooden Bridge
       for (const r of RIVER_RECTS) {
         ctx.save();
@@ -2607,6 +2633,12 @@
       };
 
       drawBox(this.townHall, "rgba(255, 196, 0, 1)");
+      for (const area of BLOCKED_AREAS) {
+        ctx.strokeStyle = "rgba(239, 68, 68, 1)";
+        ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+        ctx.fillRect(area.x, area.y, area.w, area.h);
+        ctx.strokeRect(area.x, area.y, area.w, area.h);
+      }
       for (const o of this.obstacles) drawBox(o, "rgba(248, 113, 113, 1)");
       for (const b of this.buildings) drawBox(b, "rgba(56, 189, 248, 1)");
       for (const n of this.nodes) drawBox(n, "rgba(134, 239, 172, 1)");
