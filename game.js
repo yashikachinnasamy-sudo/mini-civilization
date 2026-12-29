@@ -1470,7 +1470,11 @@
       }
       const storageBonus = this.buildings.filter((b) => b.type === "storage").length * 2;
       const techBonus = (this.techs && this.techs.tools ? 2 : 0) + (this.stage2Unlocked ? 4 : 0);
-      const take = Math.min(node.amount, node.yield + storageBonus + techBonus + (collector && collector.kind === "chief" ? 2 : 0));
+      const mineralBonus = node.kind === "stone" || node.kind === "gold" ? 1 : 0;
+      const take = Math.min(
+        node.amount,
+        node.yield + storageBonus + techBonus + mineralBonus + (collector && collector.kind === "chief" ? 2 : 0)
+      );
       node.amount -= take;
       node.shake = 1;
       this.addResource(node.kind, take, node.x, node.y - 26);
@@ -2516,10 +2520,11 @@
     }
 
     syncHUD() {
-      this.ui.resWood.textContent = this.resources.wood;
-      this.ui.resFood.textContent = this.resources.food;
-      this.ui.resStone.textContent = this.resources.stone;
-      this.ui.resGold.textContent = this.resources.gold;
+      const cap = this.getStorageCap();
+      this.ui.resWood.textContent = `${Math.floor(this.resources.wood)}/${cap}`;
+      this.ui.resFood.textContent = `${Math.floor(this.resources.food)}/${cap}`;
+      this.ui.resStone.textContent = `${Math.floor(this.resources.stone)}/${cap}`;
+      this.ui.resGold.textContent = `${Math.floor(this.resources.gold)}/${cap}`;
       this.ui.resPop.textContent = `${this.units.length}/${this.getPopCap()}`;
       if (this.ui.popGrowthStatus) {
         const hasHousing = this.units.length < this.getPopCap();
