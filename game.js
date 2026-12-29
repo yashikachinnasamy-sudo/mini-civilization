@@ -938,6 +938,47 @@
       return this.getLevel().goal;
     }
 
+    getSettlementZones() {
+      if (this.selectedLevelIndex >= 1) {
+        return [
+          { name: "North Terrace (Limited)", x: 484, y: 188, w: 132, h: 132 },
+          { name: "South Clearing (Limited)", x: 664, y: 400, w: 132, h: 132 },
+        ];
+      }
+      return SETTLEMENT_ZONES;
+    }
+
+    getRivers() {
+      if (this.selectedLevelIndex >= 1) {
+        return [
+          { x: 320, y: 110, w: 42, h: 500 },
+          { x: 910, y: 110, w: 42, h: 500 },
+        ];
+      }
+      return RIVER_RECTS;
+    }
+
+    getBridges() {
+      if (this.selectedLevelIndex >= 1) {
+        return [
+          { x: 314, y: 240, w: 54, h: 48 },
+          { x: 904, y: 420, w: 54, h: 48 },
+        ];
+      }
+      return BRIDGES;
+    }
+
+    getBlockedAreas() {
+      if (this.selectedLevelIndex >= 1) {
+        return [
+          { name: "North Gorge", x: 640, y: 130, w: 140, h: 64 },
+          { name: "Sunken Marsh", x: 450, y: 460, w: 140, h: 64 },
+          { name: "East Crag", x: 780, y: 240, w: 96, h: 80 },
+        ];
+      }
+      return BLOCKED_AREAS;
+    }
+
     resetWorldData() {
       const lvl = this.getLevel();
       this.endlessMode = false;
@@ -976,11 +1017,20 @@
 
       this.buildings = [];
       this.nodes = [];
-      this.obstacles = [
-        { id: this.nextId++, kind: "boulder", x: ISLAND_CX - 155, y: ISLAND_CY - 125, hw: 20, hh: 12 },
-        { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 165, y: ISLAND_CY + 115, hw: 20, hh: 12 },
-        { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 20, y: ISLAND_CY + 195, hw: 20, hh: 12 },
-      ];
+      this.obstacles =
+        this.selectedLevelIndex >= 1
+          ? [
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX - 180, y: ISLAND_CY - 120, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 185, y: ISLAND_CY + 125, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX - 90, y: ISLAND_CY + 135, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 110, y: ISLAND_CY - 135, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 20, y: ISLAND_CY + 195, hw: 20, hh: 12 },
+            ]
+          : [
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX - 155, y: ISLAND_CY - 125, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 165, y: ISLAND_CY + 115, hw: 20, hh: 12 },
+              { id: this.nextId++, kind: "boulder", x: ISLAND_CX + 20, y: ISLAND_CY + 195, hw: 20, hh: 12 },
+            ];
       this.units = [];
       this.raiders = [];
       this.arrows = [];
@@ -1252,7 +1302,7 @@
       if (!node || node.amount <= 0) return false;
       if (!isInsideIsland(node.x, node.y, 16)) return false;
       const nodeBox = getEntityAABB(node);
-      for (const r of RIVER_RECTS) {
+      for (const r of this.getRivers()) {
         if (Collision.checkAABB(nodeBox, r)) return false;
       }
       for (const o of this.obstacles) {
@@ -1419,10 +1469,10 @@
       if (!isInsideIsland(wx, wy, 56)) return false;
 
       const testBox = { x: wx - spec.w / 2 - 4, y: wy - spec.h / 2 - 4, w: spec.w + 8, h: spec.h + 8 };
-      for (const r of RIVER_RECTS) {
+      for (const r of this.getRivers()) {
         if (Collision.checkAABB(testBox, r)) return false;
       }
-      for (const area of BLOCKED_AREAS) {
+      for (const area of this.getBlockedAreas()) {
         if (Collision.checkAABB(testBox, area)) return false;
       }
       if (Collision.checkAABB(testBox, getEntityAABB(this.townHall))) return false;
@@ -1778,7 +1828,7 @@
       // --- Collision Detection & Resolution Pass ---
       const solidBoxes = [
         { entity: this.townHall, box: getEntityAABB(this.townHall), kind: "townhall" },
-        ...BLOCKED_AREAS.map((area) => ({ entity: area, box: area, kind: "blocked" })),
+        ...this.getBlockedAreas().map((area) => ({ entity: area, box: area, kind: "blocked" })),
         ...this.obstacles.map((o) => ({ entity: o, box: getEntityAABB(o), kind: "obstacle" })),
         ...this.buildings.map((b) => ({ entity: b, box: getEntityAABB(b), kind: "building" })),
         ...this.nodes.map((n) => ({ entity: n, box: getEntityAABB(n), kind: "node" })),
@@ -2559,7 +2609,7 @@
       ctx.fill();
 
       // Visible Settlement Areas (buildable empty land plots)
-      for (const z of SETTLEMENT_ZONES) {
+      for (const z of this.getSettlementZones()) {
         ctx.save();
         ctx.fillStyle = "rgba(232, 224, 182, 0.22)";
         ctx.fillRect(z.x, z.y, z.w, z.h);
@@ -2586,7 +2636,7 @@
       }
 
       // Blocked Land Areas (rocky/marsh terrain)
-      for (const area of BLOCKED_AREAS) {
+      for (const area of this.getBlockedAreas()) {
         ctx.save();
         ctx.fillStyle = "rgba(92, 82, 72, 0.42)";
         ctx.fillRect(area.x, area.y, area.w, area.h);
@@ -2602,7 +2652,7 @@
       }
 
       // Top-down River & Wooden Bridge
-      for (const r of RIVER_RECTS) {
+      for (const r of this.getRivers()) {
         ctx.save();
         ctx.fillStyle = "#2b8ea6";
         ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -2623,7 +2673,7 @@
         }
         ctx.restore();
       }
-      for (const br of BRIDGES) {
+      for (const br of this.getBridges()) {
         ctx.save();
         ctx.fillStyle = "#8a5a2e";
         ctx.fillRect(br.x, br.y, br.w, br.h);
@@ -2697,7 +2747,7 @@
       };
 
       drawBox(this.townHall, "rgba(255, 196, 0, 1)");
-      for (const area of BLOCKED_AREAS) {
+      for (const area of this.getBlockedAreas()) {
         ctx.strokeStyle = "rgba(239, 68, 68, 1)";
         ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
         ctx.fillRect(area.x, area.y, area.w, area.h);
