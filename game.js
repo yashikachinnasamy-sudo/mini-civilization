@@ -1292,7 +1292,11 @@
       this.sound.unlock();
       this.resetWorldData();
       this.setState(GameState.PLAYING);
-      this.showToast("Welcome Chief! Move with WASD or click to gather.");
+      if (this.selectedLevelIndex >= 1) {
+        this.showToast(`${this.getLevel().name}: Cross bridges & build on limited terraces!`);
+      } else {
+        this.showToast("Sunlit Hamlet: Move with WASD or click to gather & build!");
+      }
     }
 
     togglePause() {
@@ -1552,6 +1556,7 @@
         rot: this.buildRotation,
         hp: spec.hp,
         maxHp: spec.hp,
+        spawnScale: 0.45,
         fireCooldown: 0.4,
         hitFlash: 0,
       });
@@ -2070,7 +2075,12 @@
       // Decay visual timers
       for (const n of this.nodes) if (n.shake > 0) n.shake = Math.max(0, n.shake - dt * 6);
       if (this.townHall.hitFlash > 0) this.townHall.hitFlash = Math.max(0, this.townHall.hitFlash - dt * 4);
-      for (const b of this.buildings) if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 4);
+      for (const b of this.buildings) {
+        if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt * 4);
+        if (b.spawnScale !== undefined && b.spawnScale < 1) {
+          b.spawnScale = Math.min(1, b.spawnScale + dt * 4.5);
+        }
+      }
       if (this.clickMarker) {
         this.clickMarker.life -= dt;
         if (this.clickMarker.life <= 0) this.clickMarker = null;
@@ -2687,6 +2697,12 @@
         drawList.push({
           y: b.y + b.hh,
           draw: () => {
+            ctx.save();
+            if (b.spawnScale !== undefined && b.spawnScale < 1) {
+              ctx.translate(b.x, b.y);
+              ctx.scale(b.spawnScale, b.spawnScale);
+              ctx.translate(-b.x, -b.y);
+            }
             if (b.type === "house") {
               this.drawShadow(ctx, b.x, b.y + 19, 34, 12);
               ctx.drawImage(this.sprites.house, b.x - 36, b.y - 40);
@@ -2706,6 +2722,12 @@
                 ctx.restore();
               }
             }
+            if (this.selectedBuildingId === b.id) {
+              ctx.strokeStyle = "#f4c430";
+              ctx.lineWidth = 2;
+              ctx.strokeRect(b.x - b.hw - 3, b.y - b.hh - 3, b.hw * 2 + 6, b.hh * 2 + 6);
+            }
+            ctx.restore();
             if (b.hp < b.maxHp) {
               this.drawHpBar(ctx, b.x, b.y - b.hh - 18, 44, b.hp / b.maxHp);
             }
@@ -2719,8 +2741,9 @@
           draw: () => {
             const wobble = n.shake > 0 ? Math.sin(this.elapsed * 55) * n.shake * 3.5 : 0;
             if (n.kind === "tree") {
+              const sway = Math.sin(this.elapsed * 2.1 + n.x * 0.05) * 1.4;
               this.drawShadow(ctx, n.x, n.y + 10, 22, 9);
-              ctx.drawImage(this.sprites.tree, n.x - 32 + wobble, n.y - 64);
+              ctx.drawImage(this.sprites.tree, n.x - 32 + wobble + sway, n.y - 64);
             } else if (n.kind === "berry") {
               this.drawShadow(ctx, n.x, n.y + 9, 20, 8);
               ctx.drawImage(this.sprites.berry, n.x - 24 + wobble, n.y - 24);
